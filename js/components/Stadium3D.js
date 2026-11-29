@@ -6461,7 +6461,7 @@ function buildExterior(THREE, shape, st, structMat, parapetMat, own, roofOnly = 
     // sopra (da fuori non si vede il campo); davanti la fascia del ballatoio in cemento a pannelli; a terra il muretto con
     // la ringhiera e, più fuori, la recinzione gialla con i cancelli al centro di ogni lato e le insegne blu dei settori
     const rect = (d0, d1, h0, h1, m) => [[d0, h0], [d1, h0], [d1, h1], [d0, h1]].map(([d, h]) => ({ d, h, m }));
-    const pos = [], idx = [[], [], [], []], steps = [], slabs = [], struts = [], joints = [], rails = [], rails2 = [], idx2 = [[], [], [], []], fence = [], fIdx = [[], [], []], greenRails = [], stairSigns = [];
+    const pos = [], idx = [[], [], [], []], steps = [], slabs = [], struts = [], joints = [], rails = [], rails2 = [], idx2 = [[], [], [], []], fence = [], fIdx = [[], [], []], greenRails = [];
     // cemento: fasce più chiare, scale e travi grigie, di notte appena illuminati dai lampioni sotto lo sbalzo
     const concrete = (f, glow) => {
       const m = new THREE.MeshStandardMaterial({ roughness: 0.9, side: THREE.DoubleSide, emissive: 0xffc98a, emissiveIntensity: 0 });
@@ -6738,15 +6738,6 @@ function buildExterior(THREE, shape, st, structMat, parapetMat, own, roofOnly = 
         blk(-0.25, 0.25, hT, DZ - 2.0, DZ + 0.7);
         // passerella dai pianerottoli in cima fin dentro, sotto gli spalti
         if (two) piece(run, cum, um, [[-U, Gt - 0.5], [U, Gt - 0.5], [U, Gt], [-U, Gt]], S(Gt) - 0.6, back(Gt) + 0.3, null, towerPos);
-        // insegne del settore sul fronte dei pianerottoli laterali
-        {
-          const [px, , pz] = Wl([0, hS, DZ + 0.8, hS]), [qx, , qz] = Wl([0, hS, DZ + 1.8, hS]), nl = Math.hypot(qx - px, qz - pz) || 1, nx = (qx - px) / nl, nz = (qz - pz) / nl;
-          const name = ['TRIBUNA', 'CURVA B', 'DISTINTI', 'CURVA A'][sideOfPoint({ x: px, z: pz, mx: nx, mz: nz })];
-          for (const s of [-1, 1]) {
-            const [sx, , sz] = Wl([s * 0.75 * U, hS, DZ + 0.83, hS]);
-            stairSigns.push({ text: `${name} · SETTORE`, x: sx, z: sz, rx: -nz, rz: nx, nx, nz, y: hS - 0.6, w: 0.36 * U, hk: 1.9 });
-          }
-        }
       }
       // muretto con la ringhiera ai piedi della facciata
       const dr = dOut + 1.6;
@@ -6770,7 +6761,7 @@ function buildExterior(THREE, shape, st, structMat, parapetMat, own, roofOnly = 
       }
     }
     // cancelli: due pali, la trave in alto con le insegne del settore (sopra e sotto), i tornelli ai lati
-    const signs = [...stairSigns];
+    const signs = [];
     for (const side of [0, 1, 2, 3]) {
       const sz = side === 0 ? 1 : side === 2 ? -1 : 0;
       const run = shape.runs.find(r => r.pts.some(p => sideOfPoint(p) === side && (sz ? Math.abs(p.x) < 2 : Math.abs(p.z) < 2)));
