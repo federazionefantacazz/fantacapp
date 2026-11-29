@@ -6629,7 +6629,7 @@ function buildExterior(THREE, shape, st, structMat, parapetMat, own, roofOnly = 
         // (il "pilastro", che da fuori si vede da sotto) sale verso fuori fino al pianerottolo centrale in alto; da lì le
         // rampe a V salgono verso i lati e verso dentro fino ai pianerottoli in cima, contro le costole, da cui si entra
         const U = bay / 2 - 0.8 - 0.05, DZ = 4.2, Hs = Gt / 0.905, TH = 0.65, PWt = 0.22, RAIL = 1.1;
-        const hLow = Math.max(1.8, 0.105 * Hs), hS = 0.37 * Hs, hN = 0.449 * Hs, hT = 0.793 * Hs, hTop = Gt;
+        const hLow = Math.max(1.8, 0.19 * Hs), hB = 0.28 * Hs, hS = 0.42 * Hs, hN = 0.53 * Hs, hT = 0.84 * Hs, hTop = Gt;
         // punto locale [u, h, d, hr] nel mondo: la profondità parte dal sotto inclinato all'altezza hr (per ogni pezzo
         // quella del suo piano, così pareti e parapetti restano dritti e la torre sale inclinata a gradini)
         const Wl = ([u, h, d, hr = h]) => { const [x, z] = pointAt(run, cum, um + u, back(hr) + d); return [x, h, z]; };
@@ -6661,8 +6661,16 @@ function buildExterior(THREE, shape, st, structMat, parapetMat, own, roofOnly = 
           // braccio pieno (come al Maradona, le rampe di mezzo da fuori sono un unico blocco di cemento): un solo prisma dal
           // sotto al filo del parapetto, un poco più lungo per entrare nei pianerottoli
           if (solid) {
-            const b = -0.2 - TH - 0.5, e = 0.35 / len, f0 = -e, f1 = 1 + e;
-            hexa([at(f0, -1, b), at(f1, -1, b), at(f1, 1, b), at(f0, 1, b), at(f0, -1, RAIL), at(f1, -1, RAIL), at(f1, 1, RAIL), at(f0, 1, RAIL)]);
+            // braccio a vasca (come al Maradona): soletta sotto e parapetti pieni ai lati alti quanto le scatole, dentro i
+            // gradini (da sopra e di sbieco si vedono le scale); dal fronte ha la stessa sezione dei pianerottoli
+            const b = -TH - 0.7, si = 1 - 2 * PWt / w;
+            hexa([at(0, -1, b), at(1, -1, b), at(1, 1, b), at(0, 1, b), at(0, -1, -0.2), at(1, -1, -0.2), at(1, 1, -0.2), at(0, 1, -0.2)]);
+            for (const k of [-1, 1]) hexa([at(0, k * si, b), at(1, k * si, b), at(1, k * si, RAIL), at(0, k * si, RAIL), at(0, k, b), at(1, k, b), at(1, k, RAIL), at(0, k, RAIL)]);
+            const N = Math.max(2, Math.round(rise / 0.18));
+            for (let j = 0; j < N; j++) {
+              const f0 = j / N, f1 = (j + 1) / N, r = rise / N;
+              hexa([at(f0, -si, -0.2), at(f1, -si, -0.2), at(f1, si, -0.2), at(f0, si, -0.2), at(f0, -si, r), at(f1, -si, 0), at(f1, si, 0), at(f0, si, r)], prismPos);
+            }
             return;
           }
           const sIn = 1 - 2 * PWt / w, top = green ? 0.25 : RAIL;
@@ -6682,67 +6690,46 @@ function buildExterior(THREE, shape, st, structMat, parapetMat, own, roofOnly = 
             hexa([at(f0, -sIn, -0.2), at(f1, -sIn, -0.2), at(f1, sIn, -0.2), at(f0, sIn, -0.2), at(f0, -sIn, r), at(f1, -sIn, 0), at(f1, sIn, 0), at(f0, sIn, r)], prismPos);
           }
         };
-        // da terra: scalinata centrale verso dentro fino al pianerottolo (con la porta nel sotto inclinato)
-        flight([0, 0, DZ + 1.6], [0, hLow, 0.6], 0.38 * U, true);
-        landing(-0.22 * U, 0.22 * U, -0.4, 0.9, hLow, '');
+        // come al Maradona la torre è fatta di pezzi con la stessa sezione: scatole (pianerottoli, col parapetto pieno
+        // davanti) e bracci a vasca (rampe con i gradini tra i parapetti pieni), con le teste verticali che entrano nelle
+        // scatole. Il giro: da terra la scalinata centrale sale verso dentro fino al pianerottolo basso; da lì le rampe basse
+        // salgono verso i lati fino ai piedi delle gambe; le gambe salgono verso fuori fino ai pianerottoli laterali (con le
+        // insegne); i bracci di mezzo salgono verso il centro fino al piede della colonna; la colonna (rampa centrale) sale
+        // verso fuori fino al pianerottolo centrale in alto; i bracci a V salgono ai pianerottoli in cima contro le costole
+        const blk = (u0, u1, fl, d0, d1) => {
+          box(u0 * U, u1 * U, fl - TH - 0.7, fl, d0, d1, fl);
+          box(u0 * U, u1 * U, fl - TH - 0.7, fl + RAIL, d1 - PWt, d1, fl);
+        };
+        const arm = (A, B, w) => flight(A, B, w, false, true);
+        arm([0, 0, DZ + 1.6], [0, hLow, 1.6], 0.32 * U);
+        blk(-0.2, 0.2, hLow, -0.4, 2.2);
         {
           const [dx, , dz] = Wl([0, hLow + 1.2, -0.35, hLow]), [gx, gz] = tangentAt(run, cum, um, back(hLow));
-          boxAt(windows, dx, hLow + 1.2, dz, [gx * 0.34 * U, 0, gz * 0.34 * U], [0, 2.4, 0], [-gz * 0.3, 0, gx * 0.3]);
+          boxAt(windows, dx, hLow + 1.2, dz, [gx * 0.3 * U, 0, gz * 0.3 * U], [0, 2.4, 0], [-gz * 0.3, 0, gx * 0.3]);
         }
         for (const s of [-1, 1]) {
-          // rampa bassa (verso il lato e verso dentro) fino al ballatoio basso, con sotto il pilastrino verso la costola
-          flight([s * 0.3 * U, 0, DZ + 0.4], [s * 0.56 * U, hLow, 1.2], 1.7, true);
-          landing(s * 0.46 * U, s * 0.99 * U, 0.2, 2.6, hLow, '');
-          box(s * 0.9 * U, s * 0.99 * U, 0, hLow - TH, 0.4, 2.4, 0);
-          // gamba: dal ballatoio basso sale verso fuori fino al pianerottolo laterale
-          flight([s * 0.78 * U, hLow, 0.8], [s * 0.8 * U, hS, DZ + 0.2], 2.0);
-          // pianerottolo laterale (sporge, con l'insegna del settore) e la mensola che lo regge
-          landing(s * 0.54 * U, s * 0.99 * U, 0.3, DZ + 0.8, hS, '');
-          corbel(s * 0.54 * U, s * 0.99 * U, s * 0.64 * U, s * 0.92 * U, hS - TH, 1.4, 0.3, DZ + 0.8);
-          // rampa di mezzo: dal pianerottolo laterale verso il centro e verso dentro fino al nodo
-          flight([s * 0.56 * U, hS, DZ - 0.6], [s * 0.3 * U, hN, 0.7], 2.0, false, true);
-          // rampa a V: dal pianerottolo centrale in alto verso il lato e verso dentro fino al pianerottolo in cima
-          // (sul fronte, parallela alla facciata: con il pianerottolo centrale e quelli in cima fa un'unica fascia a V)
-          flight([s * 0.36 * U, hT, DZ - 0.4], [s * 0.66 * U, hTop, DZ - 0.4], 2.2);
-          landing(s * 0.62 * U, s * 1.02 * U, -0.3, DZ + 0.7, hTop, '');
-          corbel(s * 0.62 * U, s * 1.02 * U, s * 0.8 * U, s * 1.02 * U, hTop - TH, 2.4, -0.3, DZ + 0.7);
+          arm([s * 0.18 * U, hLow, 1.2], [s * 0.5 * U, hB, 1.2], 2.0);
+          blk(s * 0.5, s * 0.8, hB, 0.2, 2.4);
+          // (gamba, pianerottolo e bracci allineati come in una scala da studio: ogni braccio dritto in pianta, con le teste
+          // sulle facce delle scatole; gamba larga quanto il suo piede e a filo col lato interno del pianerottolo)
+          arm([s * 0.65 * U, hB, 1.3], [s * 0.65 * U, hS, DZ - 0.2], 0.3 * U);
+          blk(s * 0.5, s * 0.95, hS, 0.3, DZ + 0.8);
+          arm([s * 0.5 * U, hS, 1.4], [s * 0.19 * U, hN, 1.4], 2.2);
+          arm([s * 0.22 * U, hT, DZ - 0.4], [s * 0.58 * U, hTop, DZ - 0.4], 2.2);
+          blk(s * 0.56, s * 1.0, hTop, -0.3, DZ + 0.7);
         }
-        // nodo (con il sotto a punta) e rampa centrale: dal nodo sale verso fuori fino al pianerottolo centrale in alto
-        landing(-0.36 * U, 0.36 * U, -0.4, 1.4, hN, '');
-        corbel(-0.36 * U, 0.36 * U, -0.14 * U, 0.14 * U, hN - TH, 2.2, -0.4, 1.4);
-        // (il pianerottolo centrale sporge poco: in cima tutto arriva al bordo dello sbalzo)
-        flight([0, hN, 1.4], [0, hT, DZ + 0.1], 0.42 * U);
-        landing(-0.42 * U, 0.42 * U, DZ - 2.0, DZ + 0.7, hT, '');
-        corbel(-0.42 * U, 0.42 * U, -0.2 * U, 0.2 * U, hT - TH, 1.8, DZ - 2.0, DZ + 0.7);
+        blk(-0.19, 0.19, hN, -0.4, 2.6);
+        arm([0, hN, 1.4], [0, hT, DZ - 0.2], 0.38 * U);
+        blk(-0.25, 0.25, hT, DZ - 2.0, DZ + 0.7);
         // passerella dai pianerottoli in cima fin dentro, sotto gli spalti
         if (two) piece(run, cum, um, [[-U, Gt - 0.5], [U, Gt - 0.5], [U, Gt], [-U, Gt]], S(Gt) - 0.6, back(Gt) + 0.3, null, towerPos);
-        // fronte pulito (come al Maradona): ogni pianerottolo davanti è una lastra unica di cemento (parapetto, soletta e
-        // mensola insieme), fatta solo di tratti dritti e diagonali; in cima un'unica fascia a V con le due rampe
-        const plate = (pts, d1, hr) => {
-          const P = (d) => pts.map(([u, h]) => Wl([u * U, h, d, hr ?? h]));
-          const tris = THREE.ShapeUtils.triangulateShape(pts.map(([u, h]) => new THREE.Vector2(u, h)), []);
-          const F = P(d1 + 0.04), B = P(d1 - 0.4), t = (a, b, c) => towerPos.push(...a, ...b, ...c);
-          for (const [i, j, k2] of tris) { t(F[i], F[j], F[k2]); t(B[i], B[k2], B[j]); }
-          for (let i = 0; i < pts.length; i++) { const j = (i + 1) % pts.length; t(F[i], B[i], B[j]); t(F[i], B[j], F[j]); }
-        };
-        const R = RAIL;
-        // in cima: fascia a V (pianerottoli in cima, rampe, pianerottolo centrale) con sotto gli smussi
-        plate([[-1.02, hTop + R], [-0.66, hTop + R], [-0.36, hT + R], [0.36, hT + R], [0.66, hTop + R], [1.02, hTop + R],
-          [1.02, hTop - TH], [0.99, hTop - TH - 2.4], [0.72, hTop - TH - 2.4], [0.5, hTop - TH - 0.6], [0.42, hT - TH],
-          [0.21, hT - TH - 1.5], [-0.21, hT - TH - 1.5], [-0.42, hT - TH], [-0.5, hTop - TH - 0.6], [-0.72, hTop - TH - 2.4],
-          [-0.99, hTop - TH - 2.4], [-1.02, hTop - TH]], DZ + 0.7, hTop);
-        // pianerottoli laterali con le insegne
-        for (const s of [-1, 1]) {
-          const q = [[0.54, hS + R], [0.99, hS + R], [0.99, hS - TH], [0.92, hS - TH - 1.4], [0.64, hS - TH - 1.4], [0.54, hS - TH]];
-          plate((s > 0 ? q : q.map(([u, h]) => [-u, h]).reverse()), DZ + 0.8, hS);
-        }
         // insegne del settore sul fronte dei pianerottoli laterali
         {
           const [px, , pz] = Wl([0, hS, DZ + 0.8, hS]), [qx, , qz] = Wl([0, hS, DZ + 1.8, hS]), nl = Math.hypot(qx - px, qz - pz) || 1, nx = (qx - px) / nl, nz = (qz - pz) / nl;
           const name = ['TRIBUNA', 'CURVA B', 'DISTINTI', 'CURVA A'][sideOfPoint({ x: px, z: pz, mx: nx, mz: nz })];
           for (const s of [-1, 1]) {
-            const [sx, , sz] = Wl([s * 0.78 * U, hS, DZ + 0.9, hS]);
-            stairSigns.push({ text: `${name} · SETTORE`, x: sx, z: sz, rx: -nz, rz: nx, nx, nz, y: hS + 0.08, w: 0.34 * U, hk: 1.9 });
+            const [sx, , sz] = Wl([s * 0.75 * U, hS, DZ + 0.83, hS]);
+            stairSigns.push({ text: `${name} · SETTORE`, x: sx, z: sz, rx: -nz, rz: nx, nx, nz, y: hS - 0.6, w: 0.36 * U, hk: 1.9 });
           }
         }
       }
