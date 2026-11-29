@@ -9515,8 +9515,8 @@ function buildCity(THREE, ext) {
   const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
   const P = 70, ROAD = 14, R = 950;
   // spianata dello stadio: niente palazzi né strade dentro (con un margine)
-  const px = Math.ceil((ext.x + 40) / P) * P, pz = Math.ceil((ext.z + 40) / P) * P;
-  const inPlaza = (x0, z0, x1, z1) => x1 > -px && x0 < px && z1 > -pz && z0 < pz;
+  // (l'anello di strade intorno alla spianata è a filo dello stadio; gli isolati che lo toccano si tagliano)
+  const px = ext.x + 6 + ROAD / 2, pz = ext.z + 6 + ROAD / 2, qx = px + ROAD / 2 + 2, qz = pz + ROAD / 2 + 2;
 
   // terreno (marciapiedi) sotto lo stadio e tutto intorno
   const groundMat = new THREE.MeshStandardMaterial({ color: 0x8e8d88, roughness: 1 });
@@ -9532,7 +9532,7 @@ function buildCity(THREE, ext) {
     if (!L) continue;
     for (const vert of [true, false]) {
       const half = vert ? px : pz, other = vert ? pz : px;
-      const parts = Math.abs(c) < half ? [[-L, -other], [other, L]] : [[-L, L]];
+      const parts = Math.abs(c) < half + ROAD / 2 ? [[-L, -other], [other, L]] : [[-L, L]];
       for (const [a, b] of parts) if (b - a > 1) vert ? seg(c, a, c, b) : seg(a, c, b, c);
     }
   }
@@ -9573,9 +9573,16 @@ function buildCity(THREE, ext) {
   const palette = ['#e9dfcf', '#d9c7a8', '#c9b79c', '#e6e2da', '#b9a089', '#cdbfae', '#a7a9ad', '#d8b494', '#efe9df', '#bfb3a3'].map(c => new THREE.Color(c));
   for (let i = -Math.floor(R / P); i < Math.floor(R / P); i++) {
     for (let j = -Math.floor(R / P); j < Math.floor(R / P); j++) {
-      const x0 = i * P + ROAD / 2 + 2, x1 = (i + 1) * P - ROAD / 2 - 2, z0 = j * P + ROAD / 2 + 2, z1 = (j + 1) * P - ROAD / 2 - 2;
+      let x0 = i * P + ROAD / 2 + 2, x1 = (i + 1) * P - ROAD / 2 - 2, z0 = j * P + ROAD / 2 + 2, z1 = (j + 1) * P - ROAD / 2 - 2;
+      if (x1 > -qx && x0 < qx && z1 > -qz && z0 < qz) {
+        // tocca la spianata: resta la parte fuori, se è abbastanza grande
+        const ox = x0 >= 0 ? [Math.max(x0, qx), x1] : [x0, Math.min(x1, -qx)], oz = z0 >= 0 ? [Math.max(z0, qz), z1] : [z0, Math.min(z1, -qz)];
+        const wx = ox[1] - ox[0], wz = oz[1] - oz[0];
+        if (wx >= wz && wx > 14) [x0, x1] = ox; else if (wz > 14) [z0, z1] = oz; else continue;
+        if (x1 > -qx && x0 < qx && z1 > -qz && z0 < qz) continue;
+      }
       const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, dist = Math.hypot(cx, cz);
-      if (dist > R - P / 2 || inPlaza(x0 - 2, z0 - 2, x1 + 2, z1 + 2)) continue;
+      if (dist > R - P / 2) continue;
       const r = rnd();
       if (r < 0.1) {
         parks.push([cx, 0.02, cz, x1 - x0 + 3, 0.1, z1 - z0 + 3]);
@@ -9904,7 +9911,7 @@ class Stage {
     if (this.controls) {
       this.controls.target.set(0, 0, 0);
       this.controls.minDistance = 6;
-      this.controls.maxDistance = Math.max(this.dist * 1.5, dist * 1.2);
+      this.controls.maxDistance = Math.max(this.dist * (this.city ? 2.2 : 1.5), dist * 1.2);
       this.controls.update();
     }
   }
@@ -9949,7 +9956,7 @@ class Stage {
     if (this.controls) {
       this.controls.target.copy(target);
       this.controls.minDistance = 6;
-      this.controls.maxDistance = Math.max(this.dist * 1.5, d * 1.4);
+      this.controls.maxDistance = Math.max(this.dist * (this.city ? 2.2 : 1.5), d * 1.4);
       this.controls.update();
     }
   }
@@ -10039,6 +10046,11 @@ class Stage {
   }
 
   render() {
+    // con la città la nebbia parte oltre il punto guardato: da vicino e da lontano si vede tutto intorno allo stadio
+    if (this.city) {
+      const t = this.controls ? this.controls.target : this.target, d = this.camera.position.distanceTo(t);
+      this.city.fog.near = d + 350; this.city.fog.far = d + 1900;
+    }
     this.renderer.render(this.scene, this.camera);
     if (this.afterRender) this.afterRender();
   }

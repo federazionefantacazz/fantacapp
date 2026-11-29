@@ -1294,7 +1294,7 @@ export const LiveMatchModule = {
         if (nb) nb.textContent = n ? 'Giorno' : 'Notte';
       }, 60000);
       V.ov.style.visibility = 'hidden';
-      viewer.onFrame((project, visible) => this._place3D(project, visible));
+      viewer.onFrame((project) => this._place3D(project));
       el.addEventListener('click', (e) => {
         const b = e.target.closest('[data-v3]');
         if (!b) return;
@@ -1388,7 +1388,7 @@ export const LiveMatchModule = {
   },
 
   /** Posiziona le etichette dei giocatori sopra i segnaposti (dopo ogni disegno dello stadio). */
-  _place3D(project, visible) {
+  _place3D(project) {
     const V = this._lv3d;
     if (!V || !V.loaded) return;
     const c0 = project(0, 0, 0), c1 = project(0, 0, 10);
@@ -1397,8 +1397,8 @@ export const LiveMatchModule = {
     V.spots.forEach(({ p, t, x, z }) => {
       const lab = V.labels.get(`${t.id}|${p.id}`);
       if (!lab) return;
-      // nascosta se davanti c'è il tetto (o uno spalto, un muro): i giocatori non si vedono attraverso la copertura
-      const q = project(x, 2.4, z), seen = q.ok && (!visible || visible(x, 2.4, z) || visible(x, 0.9, z));
+      // (per ora sempre visibili, anche dietro il tetto o uno spalto)
+      const q = project(x, 2.4, z), seen = q.ok;
       lab.style.display = seen ? '' : 'none';
       lab.style.transform = `translate(${q.x}px, ${q.y}px) translate(-50%, -78%) scale(${k})`;
     });
