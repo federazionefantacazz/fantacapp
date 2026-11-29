@@ -49,6 +49,12 @@ Lo stadio è costruito **tutto via codice** con three.js (nessun modello da scar
 - `visibleAt(x, y, z)`: per le etichette del live (nascoste se dietro il tetto o uno spalto).
 - `dispose()` libera anche il contesto WebGL (`forceContextLoss`): i telefoni ne tengono pochi.
 
+## Città e cielo (solo live)
+- `buildCity(THREE, ext)` (prima di `class Stage`): strade a griglia da 70 m intorno alla spianata, palazzi a blocchi
+  (finestre nello shader, di notte alcune accese), parchi e alberi, cielo a sfera con le stelle di notte, nebbia.
+- `Stage.setCity(on)` / viewer `setCity(on)`: la rifà quando cambia l'ingombro dello stadio. Senza ombre.
+- Live (`js/liveMatch.js`): città sempre accesa; notte dalle 20 alle 8, controllata ogni minuto.
+
 ## 5. Foto
 `renderStadiumImage(st, opts)` → data URL PNG (anteprima nella scheda del club e nel resto dell'app).
 
