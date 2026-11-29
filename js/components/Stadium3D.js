@@ -6708,15 +6708,17 @@ function buildExterior(THREE, shape, st, structMat, parapetMat, own, roofOnly = 
           boxAt(windows, dx, hLow + 1.2, dz, [gx * 0.3 * U, 0, gz * 0.3 * U], [0, 2.4, 0], [-gz * 0.3, 0, gx * 0.3]);
         }
         for (const s of [-1, 1]) {
-          arm([s * 0.18 * U, hLow, 1.2], [s * 0.52 * U, hB, 1.2], 2.0);
+          arm([s * 0.18 * U, hLow, 1.2], [s * 0.5 * U, hB, 1.2], 2.0);
           blk(s * 0.5, s * 0.8, hB, 0.2, 2.4);
-          arm([s * 0.66 * U, hB, 2.2], [s * 0.68 * U, hS, DZ - 0.2], 0.26 * U);
-          blk(s * 0.55, s * 0.95, hS, 0.3, DZ + 0.8);
-          arm([s * 0.58 * U, hS, DZ - 0.6], [s * 0.17 * U, hN, 0.7], 2.2);
+          // (gamba, pianerottolo e bracci allineati come in una scala da studio: ogni braccio dritto in pianta, con le teste
+          // sulle facce delle scatole; gamba larga quanto il suo piede e a filo col lato interno del pianerottolo)
+          arm([s * 0.65 * U, hB, 1.3], [s * 0.65 * U, hS, DZ - 0.2], 0.3 * U);
+          blk(s * 0.5, s * 0.95, hS, 0.3, DZ + 0.8);
+          arm([s * 0.5 * U, hS, 1.4], [s * 0.19 * U, hN, 1.4], 2.2);
           arm([s * 0.22 * U, hT, DZ - 0.4], [s * 0.58 * U, hTop, DZ - 0.4], 2.2);
           blk(s * 0.56, s * 1.0, hTop, -0.3, DZ + 0.7);
         }
-        blk(-0.19, 0.19, hN, -0.4, 1.4);
+        blk(-0.19, 0.19, hN, -0.4, 2.6);
         arm([0, hN, 1.4], [0, hT, DZ - 0.2], 0.38 * U);
         blk(-0.25, 0.25, hT, DZ - 2.0, DZ + 0.7);
         // passerella dai pianerottoli in cima fin dentro, sotto gli spalti
