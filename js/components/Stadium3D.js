@@ -6651,13 +6651,20 @@ function buildExterior(THREE, shape, st, structMat, parapetMat, own, roofOnly = 
         };
         // rampa da A = [u, h, d] (in basso, sul pavimento) a B (in alto), larga w: soletta sotto il filo dei gradini,
         // gradini tra i due parapetti pieni (o, con green, cosciali bassi e corrimano verdi)
-        const flight = (A, B, w, green = false) => {
+        const flight = (A, B, w, green = false, solid = false) => {
           let tu = B[0] - A[0], td = B[2] - A[2];
           const len = Math.hypot(tu, td) || 1, rise = B[1] - A[1];
           tu /= len; td /= len;
           const nu = -td * w / 2, nd = tu * w / 2;
           const at = (f, s, dh) => [A[0] + (B[0] - A[0]) * f + nu * s, A[1] + rise * f + dh, A[2] + (B[2] - A[2]) * f + nd * s, A[1] + rise * f];
           hexa([at(0, -1, -0.2 - TH), at(1, -1, -0.2 - TH), at(1, 1, -0.2 - TH), at(0, 1, -0.2 - TH), at(0, -1, -0.2), at(1, -1, -0.2), at(1, 1, -0.2), at(0, 1, -0.2)]);
+          // braccio pieno (come al Maradona, le rampe di mezzo da fuori sono un unico blocco di cemento): un solo prisma dal
+          // sotto al filo del parapetto, un poco più lungo per entrare nei pianerottoli
+          if (solid) {
+            const b = -0.2 - TH - 0.5, e = 0.35 / len, f0 = -e, f1 = 1 + e;
+            hexa([at(f0, -1, b), at(f1, -1, b), at(f1, 1, b), at(f0, 1, b), at(f0, -1, RAIL), at(f1, -1, RAIL), at(f1, 1, RAIL), at(f0, 1, RAIL)]);
+            return;
+          }
           const sIn = 1 - 2 * PWt / w, top = green ? 0.25 : RAIL;
           for (const s of [-1, 1]) {
             const si = s * sIn;
@@ -6693,7 +6700,7 @@ function buildExterior(THREE, shape, st, structMat, parapetMat, own, roofOnly = 
           landing(s * 0.54 * U, s * 0.99 * U, 0.3, DZ + 0.8, hS, '');
           corbel(s * 0.54 * U, s * 0.99 * U, s * 0.64 * U, s * 0.92 * U, hS - TH, 1.4, 0.3, DZ + 0.8);
           // rampa di mezzo: dal pianerottolo laterale verso il centro e verso dentro fino al nodo
-          flight([s * 0.56 * U, hS, DZ - 0.6], [s * 0.3 * U, hN, 0.7], 2.0);
+          flight([s * 0.56 * U, hS, DZ - 0.6], [s * 0.3 * U, hN, 0.7], 2.0, false, true);
           // rampa a V: dal pianerottolo centrale in alto verso il lato e verso dentro fino al pianerottolo in cima
           // (sul fronte, parallela alla facciata: con il pianerottolo centrale e quelli in cima fa un'unica fascia a V)
           flight([s * 0.36 * U, hT, DZ - 0.4], [s * 0.66 * U, hTop, DZ - 0.4], 2.2);
