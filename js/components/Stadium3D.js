@@ -10311,6 +10311,7 @@ export function openStadiumOverlay(st, opts = {}) {
     </div>`;
   document.body.appendChild(el);
   const viewer = createStadiumViewer(el.querySelector('.kit-zoom-stage > div'), { zoom: true });
+  viewer.setCity(true); // ingrandito: lo stadio con la città e il cielo intorno (come nel live)
   viewer.setExterior(!hideExt);
   viewer.update(st, { logo: opts.logo || '' }).then(() => {
     viewer.setNight(night);
