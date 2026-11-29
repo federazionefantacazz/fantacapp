@@ -1278,7 +1278,21 @@ export const LiveMatchModule = {
           <button data-v3="full" aria-label="Schermo intero"><i class="ri-fullscreen-line"></i></button>
         </div>`;
       const viewer = createStadiumViewer(el.querySelector('.lv3d-stage'), { zoom: true });
-      V = this._lv3d = { el, viewer, ov: el.querySelector('.lv3d-ov'), labels: new Map(), night: false, ext: true, full: false, stKey: null, spots: [], loaded: false };
+      // città e cielo intorno allo stadio; giorno o notte secondo l'ora (notte dalle 20 alle 8), controllata ogni minuto
+      const nightNow = () => { const h = new Date().getHours(); return h >= 20 || h < 8; };
+      V = this._lv3d = { el, viewer, ov: el.querySelector('.lv3d-ov'), labels: new Map(), night: nightNow(), ext: true, full: false, stKey: null, spots: [], loaded: false };
+      viewer.setCity(true);
+      viewer.setNight(V.night);
+      el.querySelector('[data-v3="night"]').textContent = V.night ? 'Giorno' : 'Notte';
+      V.clockNight = V.night;
+      V.clock = setInterval(() => {
+        const n = nightNow();
+        if (n === V.clockNight) return;
+        V.clockNight = n; V.night = n;
+        viewer.setNight(n);
+        const nb = el.querySelector('[data-v3="night"]');
+        if (nb) nb.textContent = n ? 'Giorno' : 'Notte';
+      }, 60000);
       V.ov.style.visibility = 'hidden';
       viewer.onFrame((project, visible) => this._place3D(project, visible));
       el.addEventListener('click', (e) => {
@@ -1427,6 +1441,7 @@ export const LiveMatchModule = {
     const V = this._lv3d;
     if (!V) return;
     if (V.full) this._full3D(false, { silent: true });
+    clearInterval(V.clock);
     V.viewer.dispose();
     V.el.remove();
     this._lv3d = null;

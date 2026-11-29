@@ -9501,6 +9501,194 @@ const VIEWS = { aerial: [35, 56, 1], top: [0, 1, 0.92], stand: [0, 66, 1], outsi
   pitch: [20, 34, 0.62], roof: [35, 48, 0.95] };
 const FOV = 35, STAND_FOV = 58;
 
+/* --------------------------------------------------------------- città e cielo (live) */
+/**
+ * Città molto semplice intorno allo stadio e cielo (giorno / notte). ext: ingombro dello stadio ({ x, z }, mezze misure).
+ * Strade a griglia (isolati da 70 m) che girano intorno alla spianata, palazzi a blocchi con le finestre disegnate nello
+ * shader (di notte alcune accese), parchi con gli alberi; il cielo è una sfera col colore che sfuma verso l'orizzonte e
+ * di notte le stelle. Niente ombre: la mappa delle ombre copre solo lo stadio.
+ */
+function buildCity(THREE, ext) {
+  const group = new THREE.Group(), own = [];
+  const night = { value: 0 };
+  let seed = 7;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+  const P = 70, ROAD = 14, R = 950;
+  // spianata dello stadio: niente palazzi né strade dentro (con un margine)
+  const px = Math.ceil((ext.x + 40) / P) * P, pz = Math.ceil((ext.z + 40) / P) * P;
+  const inPlaza = (x0, z0, x1, z1) => x1 > -px && x0 < px && z1 > -pz && z0 < pz;
+
+  // terreno (marciapiedi) sotto lo stadio e tutto intorno
+  const groundMat = new THREE.MeshStandardMaterial({ color: 0x8e8d88, roughness: 1 });
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(R + 400, 64), groundMat);
+  ground.rotation.x = -Math.PI / 2; ground.position.y = -0.12; ground.receiveShadow = true;
+  group.add(ground); own.push(ground.geometry, groundMat);
+
+  // strade: le linee della griglia fuori dalla spianata, più l'anello intorno a lei
+  const roads = [], lines = [];
+  const seg = (x0, z0, x1, z1) => roads.push([x0, z0, x1, z1]);
+  for (let k = -Math.floor(R / P); k <= Math.floor(R / P); k++) {
+    const c = k * P, L = Math.sqrt(Math.max(0, R * R - c * c));
+    if (!L) continue;
+    for (const vert of [true, false]) {
+      const half = vert ? px : pz, other = vert ? pz : px;
+      const parts = Math.abs(c) < half ? [[-L, -other], [other, L]] : [[-L, L]];
+      for (const [a, b] of parts) if (b - a > 1) vert ? seg(c, a, c, b) : seg(a, c, b, c);
+    }
+  }
+  seg(-px, -pz, px, -pz); seg(-px, pz, px, pz); seg(-px, -pz, -px, pz); seg(px, -pz, px, pz);
+  const roadMat = new THREE.MeshStandardMaterial({ color: 0x3b3e43, roughness: 0.95 });
+  const lineMat = new THREE.MeshStandardMaterial({ color: 0xe9e6dc, roughness: 0.8 });
+  const box = new THREE.BoxGeometry(1, 1, 1);
+  own.push(box, roadMat, lineMat);
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), sc = new THREE.Vector3();
+  const instanced = (geo, mat, list, colors) => {
+    const m = new THREE.InstancedMesh(geo, mat, list.length);
+    list.forEach(([x, y, z, w, h, d, ry = 0], i) => {
+      q.setFromAxisAngle(v.set(0, 1, 0), ry);
+      m.setMatrixAt(i, m4.compose(v.set(x, y, z), q, sc.set(w, h, d)));
+      if (colors) m.setColorAt(i, colors[i]);
+    });
+    m.instanceMatrix.needsUpdate = true;
+    if (m.instanceColor) m.instanceColor.needsUpdate = true;
+    group.add(m);
+    return m;
+  };
+  const roadBoxes = [];
+  for (const [x0, z0, x1, z1] of roads) {
+    const vert = x0 === x1, len = vert ? Math.abs(z1 - z0) + ROAD : Math.abs(x1 - x0) + ROAD;
+    roadBoxes.push([(x0 + x1) / 2, -0.06, (z0 + z1) / 2, vert ? ROAD : len, 0.1, vert ? len : ROAD]);
+    // tratteggio di mezzeria
+    const n = Math.floor((len - ROAD) / 9);
+    for (let i = 0; i < n; i++) {
+      const f = (i + 0.5) / n;
+      lines.push([x0 + (x1 - x0) * f, -0.005, z0 + (z1 - z0) * f, vert ? 0.25 : 4, 0.02, vert ? 4 : 0.25]);
+    }
+  }
+  instanced(box, roadMat, roadBoxes);
+  instanced(box, lineMat, lines);
+
+  // isolati: palazzi (uno, due o quattro) o parco con gli alberi
+  const blds = [], cols = [], trees = [], parks = [];
+  const palette = ['#e9dfcf', '#d9c7a8', '#c9b79c', '#e6e2da', '#b9a089', '#cdbfae', '#a7a9ad', '#d8b494', '#efe9df', '#bfb3a3'].map(c => new THREE.Color(c));
+  for (let i = -Math.floor(R / P); i < Math.floor(R / P); i++) {
+    for (let j = -Math.floor(R / P); j < Math.floor(R / P); j++) {
+      const x0 = i * P + ROAD / 2 + 2, x1 = (i + 1) * P - ROAD / 2 - 2, z0 = j * P + ROAD / 2 + 2, z1 = (j + 1) * P - ROAD / 2 - 2;
+      const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, dist = Math.hypot(cx, cz);
+      if (dist > R - P / 2 || inPlaza(x0 - 2, z0 - 2, x1 + 2, z1 + 2)) continue;
+      const r = rnd();
+      if (r < 0.1) {
+        parks.push([cx, 0.02, cz, x1 - x0 + 3, 0.1, z1 - z0 + 3]);
+        const nt = 6 + Math.floor(rnd() * 8);
+        for (let t = 0; t < nt; t++) trees.push([x0 + 3 + rnd() * (x1 - x0 - 6), z0 + 3 + rnd() * (z1 - z0 - 6), 0.8 + rnd() * 0.6]);
+        continue;
+      }
+      // più si va lontano più i palazzi sono alti (qualche torre in fondo)
+      const far = Math.min(1, (dist - Math.max(px, pz)) / 600);
+      const split = rnd() < 0.35 ? 1 : rnd() < 0.5 ? 2 : 4, gap = 3;
+      const cells = split === 1 ? [[x0, z0, x1, z1]] : split === 2
+        ? (rnd() < 0.5 ? [[x0, z0, cx - gap, z1], [cx + gap, z0, x1, z1]] : [[x0, z0, x1, cz - gap], [x0, cz + gap, x1, z1]])
+        : [[x0, z0, cx - gap, cz - gap], [cx + gap, z0, x1, cz - gap], [x0, cz + gap, cx - gap, z1], [cx + gap, cz + gap, x1, z1]];
+      for (const [a0, b0, a1, b1] of cells) {
+        let h = 9 + Math.round(rnd() * (10 + far * 22)) * 3.2;
+        if (far > 0.5 && rnd() < 0.06) h = 60 + rnd() * 50;
+        const w = a1 - a0, d = b1 - b0;
+        blds.push([(a0 + a1) / 2, h / 2, (b0 + b1) / 2, w, h, d]);
+        cols.push(palette[Math.floor(rnd() * palette.length)]);
+        // sul tetto un volumetto tecnico
+        if (rnd() < 0.5 && w > 12 && d > 12) { blds.push([(a0 + a1) / 2 + (rnd() - 0.5) * w * 0.3, h + 1.6, (b0 + b1) / 2 + (rnd() - 0.5) * d * 0.3, w * 0.3, 3.2, d * 0.3]); cols.push(new THREE.Color('#9a9a96')); }
+      }
+    }
+  }
+  // finestre disegnate nello shader in coordinate del mondo: righe di piani da 3,2 m, di notte alcune accese
+  const bldMat = new THREE.MeshStandardMaterial({ roughness: 0.85, metalness: 0.05 });
+  bldMat.onBeforeCompile = (sh) => {
+    sh.uniforms.uNight = night;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vCityPos; varying vec3 vCityN;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        vec4 cwp = vec4(transformed, 1.0); vec3 cn = objectNormal;
+        #ifdef USE_INSTANCING
+          cwp = instanceMatrix * cwp; cn = mat3(instanceMatrix) * cn;
+        #endif
+        vCityPos = (modelMatrix * cwp).xyz; vCityN = normalize(mat3(modelMatrix) * cn);`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+        varying vec3 vCityPos; varying vec3 vCityN; uniform float uNight;
+        float cityHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        float cWin = 0.0, cLit = 0.0;
+        if (abs(vCityN.y) < 0.5) {
+          vec2 t = normalize(vec2(-vCityN.z, vCityN.x));
+          float u = dot(vCityPos.xz, t) / 3.4, v = vCityPos.y / 3.2;
+          vec2 f = fract(vec2(u, v));
+          cWin = step(0.22, f.x) * step(f.x, 0.78) * step(0.3, f.y) * step(f.y, 0.82) * step(1.4, v);
+          cLit = step(0.62, cityHash(floor(vec2(u, v)) + floor(vCityN.xz * 3.0 + 7.0)));
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.16, 0.2, 0.26), cWin * 0.85);
+        } else {
+          diffuseColor.rgb *= 0.78;
+        }
+        diffuseColor.rgb *= 1.0 - 0.55 * uNight; // di notte le facciate sono scure`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        totalEmissiveRadiance += vec3(1.0, 0.78, 0.45) * cWin * cLit * uNight * 1.3;`);
+  };
+  own.push(bldMat);
+  const bm = instanced(box, bldMat, blds, cols);
+  bm.frustumCulled = false;
+
+  // parchi e alberi
+  const parkMat = new THREE.MeshStandardMaterial({ color: 0x5f8a45, roughness: 1 });
+  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5b4636, roughness: 1 });
+  const leafMat = new THREE.MeshStandardMaterial({ color: 0x3f6b35, roughness: 1 });
+  const trunk = new THREE.CylinderGeometry(0.25, 0.35, 1, 6), crown = new THREE.IcosahedronGeometry(1, 0);
+  own.push(parkMat, trunkMat, leafMat, trunk, crown);
+  if (parks.length) instanced(box, parkMat, parks);
+  // filari di alberi lungo l'anello intorno alla spianata
+  for (const [x0, z0, x1, z1] of roads.slice(-4)) {
+    const len = Math.hypot(x1 - x0, z1 - z0), n = Math.floor(len / 12);
+    for (let i = 0; i <= n; i++) {
+      const f = i / n, x = x0 + (x1 - x0) * f, z = z0 + (z1 - z0) * f, o = ROAD / 2 + 2.5;
+      const nx = x0 === x1 ? Math.sign(x) : 0, nz = x0 === x1 ? 0 : Math.sign(z);
+      trees.push([x + nx * o, z + nz * o, 0.9]);
+    }
+  }
+  if (trees.length) {
+    instanced(trunk, trunkMat, trees.map(([x, z, k]) => [x, 1.5 * k, z, k, 3 * k, k]));
+    instanced(crown, leafMat, trees.map(([x, z, k]) => [x, 4.6 * k, z, 3 * k, 3.4 * k, 3 * k, k * 7]));
+  }
+
+  // cielo
+  const skyMat = new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false, fog: false,
+    uniforms: { uNight: night },
+    vertexShader: 'varying vec3 vDir; void main() { vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `varying vec3 vDir; uniform float uNight;
+      float h3(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+      void main() {
+        float y = max(vDir.y, 0.0), k = pow(y, 0.55);
+        vec3 day = mix(vec3(0.80, 0.88, 0.95), vec3(0.30, 0.55, 0.86), k);
+        vec3 nig = mix(vec3(0.10, 0.13, 0.22), vec3(0.01, 0.02, 0.06), k);
+        vec3 c = mix(day, nig, uNight);
+        vec3 g = floor(vDir * 380.0);
+        float st = step(0.9965, h3(g)) * smoothstep(0.05, 0.3, y) * uNight;
+        gl_FragColor = vec4(c + st * vec3(0.9), 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`
+  });
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(2400, 32, 16), skyMat);
+  sky.renderOrder = -1;
+  sky.frustumCulled = false;
+  group.add(sky);
+  own.push(sky.geometry, skyMat);
+  const fog = new THREE.Fog(0xcfe0ee, 650, 2300);
+  const setNight = (on) => {
+    night.value = on ? 1 : 0;
+    fog.color.set(on ? 0x161c2c : 0xcfe0ee);
+    groundMat.color.set(on ? 0x55555a : 0x8e8d88);
+  };
+  group.traverse(o => { if (o.isMesh) o.castShadow = false; });
+  return { group, fog, setNight, dispose() { own.forEach(x => x.dispose()); } };
+}
+
 class Stage {
   constructor(L, canvas, { interactive = false, zoom = false, width = 800, height = 480 } = {}) {
     const { THREE } = L;
@@ -9583,6 +9771,7 @@ class Stage {
       if (this.crowd) this.built.setCrowd(this.crowd);
       this.scene.add(this.built.group);
       this.fit();
+      this._syncCity();
     }
     this.renderer.shadowMap.needsUpdate = true;
     if (this.screenImages) this.built.setScreenImages(this.screenImages);
@@ -9602,9 +9791,36 @@ class Stage {
     this.renderer.shadowMap.needsUpdate = true;
   }
 
+  /** Città e cielo intorno allo stadio (live): si rifà quando cambia l'ingombro dello stadio. */
+  setCity(on) {
+    this.cityOn = !!on;
+    this._syncCity();
+  }
+
+  _syncCity() {
+    const want = this.cityOn && this.built;
+    const key = want ? `${Math.round(this.built.ext.x)}x${Math.round(this.built.ext.z)}` : '';
+    if (this.city && this.city.key !== key) {
+      this.scene.remove(this.city.group); this.city.dispose(); this.city = null;
+    }
+    if (want && !this.city) {
+      this.city = buildCity(this.L.THREE, this.built.ext);
+      this.city.key = key;
+      this.scene.add(this.city.group);
+    }
+    this.scene.fog = this.city ? this.city.fog : null;
+    if (this.city) {
+      this.city.setNight(this.night);
+      // da lontano si vede la città fino all'orizzonte
+      this.camera.far = 6000; this.camera.updateProjectionMatrix();
+      if (this.controls) this.controls.maxDistance = this.dist * 2.2;
+    }
+  }
+
   /** Notte: sole spento, luce del cielo al minimo, proiettori accesi che illuminano campo e spalti. */
   setNight(on) {
     this.night = !!on;
+    if (this.city) this.city.setNight(this.night);
     this.renderer.shadowMap.needsUpdate = true;
     this.scene.environmentIntensity = on ? 0.04 : 0.3;
     this.hemi.intensity = on ? 0.07 : 0.45;
@@ -9631,7 +9847,7 @@ class Stage {
     this.fill.position.set(0.65, 0.4, -0.55).normalize().multiplyScalar(R * 2);
     if (this.controls) {
       this.controls.minDistance = this.dist * 0.12;
-      this.controls.maxDistance = this.dist * 1.5;
+      this.controls.maxDistance = this.dist * (this.city ? 2.2 : 1.5);
     }
     if (this.pitchFrame) this.framePitch(this.pitchOpts); else this.setView(this.view, this.viewYaw);
   }
@@ -9881,6 +10097,7 @@ class Stage {
     if (this._raf) cancelAnimationFrame(this._raf);
     if (this._tween) cancelAnimationFrame(this._tween);
     if (this.markerGeo) { Object.values(this.markerGeo).forEach(g => g.dispose()); this.markerMats.forEach(m => m.dispose()); }
+    if (this.city) { this.city.dispose(); this.city = null; }
     if (this.controls) this.controls.dispose();
     this.controls = null;
     if (this.built) this.built.dispose();
@@ -9904,7 +10121,7 @@ export function createStadiumViewer(container, { zoom = false } = {}) {
   canvas.style.cssText = `width:100%; height:100%; display:block; touch-action:${zoom ? 'none' : 'pan-y'}; cursor:grab;`;
   container.innerHTML = '';
   container.appendChild(canvas);
-  let stage = null, disposed = false, night = false, outside = true, token = 0, markers = null, onFrame = null, crowd = null, anim = null, tifoImgs = new Map(), scrLogos = null, scrToken = 0, pendingFocus = null;
+  let stage = null, disposed = false, night = false, outside = true, city = false, token = 0, markers = null, onFrame = null, crowd = null, anim = null, tifoImgs = new Map(), scrLogos = null, scrToken = 0, pendingFocus = null;
   const ready = loadLib().then(L => {
     if (disposed) return null;
     const r = container.getBoundingClientRect();
@@ -9912,6 +10129,7 @@ export function createStadiumViewer(container, { zoom = false } = {}) {
     stage.box = r.width > 0 && r.height > 0 ? [r.width, r.height] : null;
     stage.setNight(night);
     stage.setExterior(outside);
+    stage.setCity(city);
     if (markers) stage.setMarkers(markers);
     if (crowd) { const c = crowd; crowd = null; queueMicrotask(() => api.setCrowd(c)); }
     if (scrLogos) stage.screenLogos = scrLogos;
@@ -9964,6 +10182,13 @@ export function createStadiumViewer(container, { zoom = false } = {}) {
       night = !!on;
       if (!stage) return;
       stage.setNight(night);
+      if (stage.built) stage.render();
+    },
+    /** Città e cielo intorno allo stadio (live). */
+    setCity(on) {
+      city = !!on;
+      if (!stage) return;
+      stage.setCity(city);
       if (stage.built) stage.render();
     },
     /** Esterno visibile o nascosto (solo anteprima, non si salva). */
