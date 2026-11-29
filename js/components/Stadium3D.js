@@ -6556,11 +6556,26 @@ function buildExterior(THREE, shape, st, structMat, parapetMat, own, roofOnly = 
         }
       }
       const nearGate = (u) => gates.some(ug => { const dl = Math.abs(u - ug); return Math.min(dl, run.closed ? total - dl : Infinity) < GATE_HALF + 1; });
-      const n = Math.max(1, Math.round(total / STAIR_BAY)), bay = total / n;
+      // giro chiuso con i quattro cancelli (al centro dei lati): campate in multipli di 4, così i cancelli cadono sulle
+      // costole e le campate sono simmetriche rispetto a ogni cancello (otto torri uguali e simmetriche)
+      const four = run.closed && gates.length === 4;
+      const n = four ? 4 * Math.max(1, Math.round(total / (4 * STAIR_BAY))) : Math.max(1, Math.round(total / STAIR_BAY)), bay = total / n;
       // torri delle scale: due per settore, a destra e a sinistra del cancello (a circa 3/10 della lunghezza del settore),
       // nella campata più vicina
       const stairBays = new Set();
-      for (const ug of gates) {
+      const blockedAt = (kk) => {
+        const uc = (kk + 0.5) * bay, [cx, cz] = pointAt(run, cum, uc, oX), [ttx, ttz] = tangentAt(run, cum, uc, oX);
+        return pylonXZ.some(([px, pz]) => Math.hypot(px - cx, pz - cz) < 25 && Math.abs((px - cx) * ttx + (pz - cz) * ttz) < 4.5);
+      };
+      if (four) {
+        // due torri per lato, nella seconda campata da ogni parte del cancello (o la prima o la terza se lì c'è un pilone
+        // del tetto davanti): stessa scelta ai due lati, quindi sempre simmetriche
+        for (const ug of gates) {
+          const kg = Math.round(ug / bay), j = [1, 0, 2].find(jj => !blockedAt(((kg + jj) % n + n) % n) && !blockedAt(((kg - 1 - jj) % n + n) % n)) ?? 1;
+          stairBays.add(((kg + j) % n + n) % n); stairBays.add(((kg - 1 - j) % n + n) % n);
+        }
+      }
+      for (const ug of four ? [] : gates) {
         const side = sideOfPoint(run.pts[cum.findIndex(c => Math.abs(c - ug) < 1e-6)] || run.pts[0]);
         let len = 0;
         for (let i = 0; i < run.pts.length - (run.closed ? 0 : 1); i++) {
