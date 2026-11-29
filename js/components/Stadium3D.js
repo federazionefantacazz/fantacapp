@@ -6606,8 +6606,17 @@ function buildExterior(THREE, shape, st, structMat, parapetMat, own, roofOnly = 
             ? [[dW, 0], [dW + ribD, 0], [oX + 0.9, (oX + 0.9 - dW - ribD) / Math.max(0.05, sl)], [oX + 0.9, hb], [oX - 0.1, hb], [dW, hW]]
             : [[o, 0], [o + 3.2, 0], [o + 0.6, T.top + 2.2], [o, T.top + 2.2]];
           const clip = prof.map(([dd, hh]) => [dd, Math.min(hh, hb)]);
-          const face = (du) => clip.map(([dd, hh]) => { const [x, z] = pointAt(run, cum, wrapU(run, total, ua + du), dd); return [x, hh, z]; });
-          prism(face(rw), face(-rw), ribPos);
+          // (come al Maradona: strette a terra, sempre più larghe salendo fino alla fascia dello sbalzo)
+          const wAt = (hh) => rw * (0.85 + 1.4 * Math.min(1, Math.max(0, hh / hb)) ** 1.4);
+          const face = (k2, inset = 0) => clip.map(([dd, hh]) => { const [x, z] = pointAt(run, cum, wrapU(run, total, ua + k2 * (wAt(hh) - inset)), dd); return [x, hh, z]; });
+          prism(face(1), face(-1), ribPos);
+          // spigolo di fuori smussato: sul fronte una faccia più stretta che sporge un poco
+          if (two) {
+            const fr = (k2) => [[oX + 0.9, hb], [dW + ribD, 0]].map(([dd, hh]) => { const [x, z] = pointAt(run, cum, wrapU(run, total, ua + k2 * (wAt(hh) - 0.35)), dd + 0.3); return [x, hh, z]; });
+            const bk = (k2) => [[oX + 0.9, hb], [dW + ribD, 0]].map(([dd, hh]) => { const [x, z] = pointAt(run, cum, wrapU(run, total, ua + k2 * wAt(hh)), dd - 0.02); return [x, hh, z]; });
+            const [a1, a2] = fr(1), [b1, b2] = fr(-1), [c1, c2] = bk(1), [d1, d2] = bk(-1);
+            prism([a1, a2, b2, b1], [c1, c2, d2, d1], ribPos);
+          }
         }
         const [xa, za] = pointAt(run, cum, um, 0);
         if (!stairBays.has(k) || nearEntrance(shape, st, xa, za, 3)) continue;
@@ -6686,17 +6695,18 @@ function buildExterior(THREE, shape, st, structMat, parapetMat, own, roofOnly = 
           // rampa di mezzo: dal pianerottolo laterale verso il centro e verso dentro fino al nodo
           flight([s * 0.56 * U, hS, DZ - 0.6], [s * 0.3 * U, hN, 0.7], 2.0);
           // rampa a V: dal pianerottolo centrale in alto verso il lato e verso dentro fino al pianerottolo in cima
-          flight([s * 0.3 * U, hT, DZ - 0.6], [s * 0.64 * U, hTop, 1.0], 2.0);
-          landing(s * 0.5 * U, s * 0.99 * U, -0.3, 2.6, hTop, 'f');
-          corbel(s * 0.5 * U, s * 0.99 * U, s * 0.72 * U, s * 0.99 * U, hTop - TH, 2.4, -0.3, 2.6);
+          // (sul fronte, parallela alla facciata: con il pianerottolo centrale e quelli in cima fa un'unica fascia a V)
+          flight([s * 0.36 * U, hT, DZ - 0.4], [s * 0.66 * U, hTop, DZ - 0.4], 2.2);
+          landing(s * 0.62 * U, s * 1.02 * U, -0.3, DZ + 0.7, hTop, 'f');
+          corbel(s * 0.62 * U, s * 1.02 * U, s * 0.8 * U, s * 1.02 * U, hTop - TH, 2.4, -0.3, DZ + 0.7);
         }
         // nodo (con il sotto a punta) e rampa centrale: dal nodo sale verso fuori fino al pianerottolo centrale in alto
         landing(-0.36 * U, 0.36 * U, -0.4, 1.4, hN, '');
         corbel(-0.36 * U, 0.36 * U, -0.14 * U, 0.14 * U, hN - TH, 2.2, -0.4, 1.4);
         // (il pianerottolo centrale sporge poco: in cima tutto arriva al bordo dello sbalzo)
         flight([0, hN, 1.4], [0, hT, DZ + 0.1], 0.42 * U);
-        landing(-0.4 * U, 0.4 * U, DZ - 1.8, DZ + 0.7, hT, 'f');
-        corbel(-0.4 * U, 0.4 * U, -0.21 * U, 0.21 * U, hT - TH, 1.5, DZ - 1.8, DZ + 0.7);
+        landing(-0.42 * U, 0.42 * U, DZ - 2.0, DZ + 0.7, hT, 'f');
+        corbel(-0.42 * U, 0.42 * U, -0.2 * U, 0.2 * U, hT - TH, 1.8, DZ - 2.0, DZ + 0.7);
         // passerella dai pianerottoli in cima fin dentro, sotto gli spalti
         if (two) piece(run, cum, um, [[-U, Gt - 0.5], [U, Gt - 0.5], [U, Gt], [-U, Gt]], S(Gt) - 0.6, back(Gt) + 0.3, null, towerPos);
         // insegne del settore sul fronte dei pianerottoli laterali
