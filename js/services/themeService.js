@@ -479,6 +479,8 @@ export function syncStatusBarColor() {
     ctx.fillRect(0, 0, 1, 1);
     const [r, g, b] = ctx.getImageData(0, 0, 1, 1).data;
     const hex = '#' + [r, g, b].map(n => n.toString(16).padStart(2, '0')).join('');
+    // fondo di html/body (lo usa Safari su iPhone per colorare le sue barre): stesso colore della barra in basso
+    document.documentElement.style.setProperty('--chrome-bg', hex);
     let meta = document.querySelector('meta[name="theme-color"]');
     if (!meta) {
       meta = document.createElement('meta');
@@ -538,6 +540,9 @@ const BG_LAYER_ID = 'bg-layer';
 let bgToken = 0;
 
 function ensureBgLayer() {
+  // Nell'app (index.html) il livello c'è già dentro #app con il suo stile; altrove (admin) si crea nel body.
+  let layer = document.getElementById(BG_LAYER_ID);
+  if (layer) return layer;
   if (!document.getElementById(BG_STYLE_ID)) {
     const style = document.createElement('style');
     style.id = BG_STYLE_ID;
@@ -551,28 +556,24 @@ function ensureBgLayer() {
         background-repeat: no-repeat;
         background-position: center bottom;
         background-size: cover;
-        opacity: 0;
-        transition: opacity .3s ease-in-out;
-        -webkit-transform: translateZ(0);
-        transform: translateZ(0);
       }
-      #${BG_LAYER_ID}.on { opacity: 1; }
       @media (min-aspect-ratio: 3/5) {
         #${BG_LAYER_ID} { background-size: auto 100%; }
       }
     `;
     document.head.appendChild(style);
   }
-  let layer = document.getElementById(BG_LAYER_ID);
-  if (!layer) {
-    layer = document.createElement('div');
-    layer.id = BG_LAYER_ID;
-    document.body.insertBefore(layer, document.body.firstChild);
-  }
+  layer = document.createElement('div');
+  layer.id = BG_LAYER_ID;
+  document.body.insertBefore(layer, document.body.firstChild);
   return layer;
 }
 
-/** Imposta lo sfondo della competizione. URL vuoto = nessuno sfondo. */
+/**
+ * Imposta lo sfondo della competizione. URL vuoto = nessuno sfondo.
+ * Restituisce una promessa che finisce quando l'immagine è scaricata e mostrata (o non si è potuta scaricare,
+ * o è arrivato un altro sfondo): l'avvio la aspetta prima di togliere la schermata col logo.
+ */
 export function applyBackground(url) {
   const layer = ensureBgLayer();
   const clean = (typeof url === 'string') ? url.trim() : '';
@@ -581,29 +582,32 @@ export function applyBackground(url) {
   // Lo stesso sfondo è disponibile come variabile CSS (--comp-bg-image) per i pannelli
   // a schermo intero che coprono il livello di sfondo (es. pannelli del menu)
   const rootStyle = document.documentElement.style;
-
-  if (!clean) {
-    layer.classList.remove('on');
+  const clear = () => {
     layer.style.backgroundImage = 'none';
+    layer.dataset.url = '';
     rootStyle.setProperty('--comp-bg-image', 'none');
-    return;
-  }
+  };
+
+  if (!clean) { clear(); return Promise.resolve(); }
+  if (layer.dataset.url === clean) return Promise.resolve(); // già mostrato
 
   const safe = clean.replace(/['"\\()\s]/g, ch => '%' + ch.charCodeAt(0).toString(16).toUpperCase());
 
   // Precarico l'immagine: niente flash/scatti e nessun sfondo "a metà" sui dispositivi lenti
-  const img = new Image();
-  img.onload = () => {
-    if (token !== bgToken) return; // nel frattempo è arrivato un altro sfondo
-    layer.style.backgroundImage = `url("${safe}")`;
-    layer.classList.add('on');
-    rootStyle.setProperty('--comp-bg-image', `url("${safe}")`);
-  };
-  img.onerror = () => {
-    if (token !== bgToken) return;
-    layer.classList.remove('on');
-    layer.style.backgroundImage = 'none';
-    rootStyle.setProperty('--comp-bg-image', 'none');
-  };
-  img.src = clean;
+  return new Promise(resolve => {
+    const img = new Image();
+    img.onload = () => {
+      if (token === bgToken) { // nel frattempo può essere arrivato un altro sfondo
+        layer.style.backgroundImage = `url("${safe}")`;
+        layer.dataset.url = clean;
+        rootStyle.setProperty('--comp-bg-image', `url("${safe}")`);
+      }
+      resolve();
+    };
+    img.onerror = () => {
+      if (token === bgToken) clear();
+      resolve();
+    };
+    img.src = clean;
+  });
 }

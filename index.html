@@ -249,11 +249,31 @@ body {
   top: 0;
   left: 0;
   font-family: var(--font-text);
-  background: var(--bg);
+  /* Fondo scuro come le barre (--chrome-bg, calcolato da themeService): Safari su iPhone colora la sua barra in
+     alto e la fascia in basso con questo colore. Il colore e l'immagine del tema stanno in #bg-layer. */
+  background: var(--chrome-bg, #121519);
   color: var(--text);
   -webkit-user-select: none;
   user-select: none;
   transition: background 0.3s ease-in-out, background-color 0.3s ease-in-out; 
+}
+
+html { background: var(--chrome-bg, #121519); }
+
+/* Sfondo del tema (colore + immagine della competizione) dentro #app, dietro a tutto il contenuto.
+   Non "fixed" con translateZ nel body: su iPhone (WebKit) quel livello non si vedeva. */
+#bg-layer {
+  position: absolute;
+  top: 0; right: 0; bottom: 0; left: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-color: var(--bg);
+  background-repeat: no-repeat;
+  background-position: center bottom;
+  background-size: cover;
+}
+@media (min-aspect-ratio: 3/5) {
+  #bg-layer { background-size: auto 100%; }
 }
 
 #app {
@@ -477,6 +497,7 @@ html.pwa-installing #pwa-gate{display:flex}
 #splash{display:none;position:fixed;inset:0;z-index:1100;align-items:center;justify-content:center;pointer-events:none}
 html.resuming #splash{display:flex}
 html.resuming #page-login{visibility:hidden}
+html.resuming #app-header,html.resuming #dynamic-pages-container,html.resuming #nav{visibility:hidden}
 #splash-logo{width:120px;height:120px;display:flex;align-items:center;justify-content:center;animation:splashPulse 1.6s ease-in-out infinite}
 #splash-logo img{max-width:100%;max-height:100%;object-fit:contain;filter:drop-shadow(0 6px 18px rgba(0,0,0,.45))}
 #splash-logo i{font-size:4.5rem;color:var(--gold)}
@@ -615,6 +636,7 @@ html:not(.booted) #offline-banner{top:calc(env(safe-area-inset-top, 0px) + .75re
 </script>
 
 <div id="app">
+  <div id="bg-layer" aria-hidden="true"></div>
   <!-- HEADER: SELETTORE A SINISTRA, MENU A DESTRA -->
   <div id="app-header" style="display:none;">
     <div class="header-left">
@@ -799,6 +821,50 @@ Connectivity.init();
 
 // il tema in cache è già applicato dallo script nell'<head>: allineo subito la status bar
 syncStatusBarColor();
+
+/* Avvio: la schermata col logo resta finché non sono arrivati i dati che si vedono subito (tema, sfondo scaricato,
+   loghi, dati della pagina iniziale). Così su iPhone l'app non si apre a metà (sfondo mancante, loghi vuoti).
+   Al massimo ESSENTIAL_MAX_MS: con rete lenta o assente si apre comunque. */
+const ESSENTIAL_MAX_MS = 10000;
+const essential = (() => {
+  const flag = () => { let done; const p = new Promise(r => { done = r; }); return { p, done }; };
+  const theme = flag(), bg = flag();
+  return { theme: theme.done, bg: bg.done, themeP: theme.p, bgP: bg.p };
+})();
+/** Scarica un'immagine (finisce anche se non si può scaricare). */
+function preloadImage(url) {
+  return new Promise(res => {
+    if (!url) return res();
+    const img = new Image();
+    img.onload = img.onerror = () => res();
+    img.src = url;
+  });
+}
+/** Finisce quando i dati della pagina iniziale (PAGE_NEEDS) sono arrivati almeno una volta. */
+function pageDataReady(page) {
+  return new Promise(res => {
+    const tick = () => {
+      const need = PAGE_NEEDS[page] || [];
+      if (window.STATE.loadGiveUp || need.every(p => loadedPaths.has(p))) return res();
+      setTimeout(tick, 100);
+    };
+    tick();
+  });
+}
+function essentialsReady(page) {
+  const all = (async () => {
+    await Promise.all([essential.themeP, pageDataReady(page)]);
+    const st = window.STATE;
+    const comp = (st.competitions || []).find(c => String(c.id) === String(st.currentCompetition));
+    const teams = Array.isArray(st.teams) ? st.teams : Object.values(st.teams || {});
+    await Promise.all([
+      essential.bgP,
+      preloadImage(comp && comp.logo),
+      ...teams.map(t => preloadImage(t && t.logo)),
+    ]);
+  })();
+  return Promise.race([all, new Promise(r => setTimeout(r, ESSENTIAL_MAX_MS))]);
+}
 
 window.STATE = { 
   user: null, 
@@ -1035,7 +1101,7 @@ function themeSourcePath() {
 }
 
 function caricaTema() {
-  if (isThemePreview) return;
+  if (isThemePreview) { essential.theme(); essential.bg(); return; }
   const src = themeSourcePath();
   if (!src || src === themeSrc) return;
   themeSrc = src;
@@ -1044,13 +1110,14 @@ function caricaTema() {
 
   themeUnsubs.push(watch(`${src}/backgroundImage`, snap => {
     window.STATE.compBackgroundUrl = snap.val() || '';
-    refreshBackground();
+    refreshBackground().then(essential.bg);
     cacheUserTheme(currentUid(), { bg: window.STATE.compBackgroundUrl });
   }));
 
   /* Mappatura completa delle variabili CSS del tema (vedi js/services/themeService.js) */
   themeUnsubs.push(watch(`${src}/theme`, snap => {
     const css = applyThemeVars(snap.val());
+    essential.theme();
     // il tema resta legato all'utente: al prossimo avvio è già applicato
     cacheUserTheme(currentUid(), { css });
   }));
@@ -1301,9 +1368,9 @@ window.closeMenuPanel = (opts) => MenuPanel.close(opts);
 /* ─── Impostazioni utente (settings/{uid} + cache locale) ───────────────── */
 // Lo sfondo della competizione si vede solo se l'utente non l'ha disattivato
 function refreshBackground() {
-  if (isThemePreview) return;
+  if (isThemePreview) return Promise.resolve();
   const show = (window.STATE.settings || {}).showBackground !== false;
-  applyBackground(show ? (window.STATE.compBackgroundUrl || '') : '');
+  return applyBackground(show ? (window.STATE.compBackgroundUrl || '') : '');
 }
 
 async function loadUserSettings(firebaseUser) {
@@ -1519,6 +1586,7 @@ watch('competitions', snap => {
   if (userSelect) {
     if (list.length === 0) {
       userSelect.innerHTML = `<option value="">Nessun torneo nel DB</option>`;
+      essential.theme(); essential.bg();
       window.STATE.currentCompetition = '';
     } else {
       if (!window.STATE.currentCompetition || !comps[window.STATE.currentCompetition]) {
@@ -1536,6 +1604,7 @@ watch('competitions', snap => {
 function bootApp() {
   if (window.STATE.booted) return;
   window.STATE.booted = true;
+  document.documentElement.classList.add('resuming'); // logo finché i dati essenziali non sono arrivati
 
   const container = document.getElementById('dynamic-pages-container');
   if (container) {
@@ -1579,8 +1648,9 @@ function bootApp() {
   window.goPage(start);
   // con il live aperto la schermata col logo resta finché il live non è pronto (stadio 3D compreso): l'app si apre
   // già col live caricato; altrimenti la libreria 3D si carica subito dopo, per il live e l'editor dello stadio
-  if (start === 'live') Promise.all([preloadStadium3D(), LiveMatchModule.whenReady()]).then(endResume);
-  else { endResume(); setTimeout(() => preloadStadium3D(), 2500); }
+  const ready = essentialsReady(start === 'live' ? 'home' : start);
+  if (start === 'live') Promise.all([ready, preloadStadium3D(), LiveMatchModule.whenReady()]).then(endResume);
+  else { ready.then(endResume); setTimeout(() => preloadStadium3D(), 2500); }
   NotificationCenter.maybeInvite();
   if (wanted === 'notifiche') window.openMenuPage('notifiche');
 }

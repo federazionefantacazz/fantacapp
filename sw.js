@@ -1,4 +1,4 @@
-const CACHE_NAME = 'fantacapp-pwa-alpha-v1.1.0.63'; // Incrementa ad ogni modifica dei file statici
+const CACHE_NAME = 'fantacapp-pwa-alpha-v1.1.0.64'; // Incrementa ad ogni modifica dei file statici
 const IMAGE_CACHE = 'fantacapp-images-v1'; // riempita da js/services/assetPreloader.js: non va cancellata agli aggiornamenti
 // Librerie e font esterni (Firebase SDK, icone, Google Fonts): URL con versione fissa, restano tra un aggiornamento e l'altro
 const RUNTIME_CACHE = 'fantacapp-runtime-v1';
@@ -188,6 +188,8 @@ self.addEventListener('install', event => {
 // L'app chiede di passare subito alla nuova versione (già scaricata per intero)
 self.addEventListener('message', event => {
   if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();
+  // versione mostrata in basso a destra nell'app (js/pwaBoot.js)
+  if (event.data && event.data.type === 'GET_VERSION' && event.source) event.source.postMessage({ type: 'sw-version', version: CACHE_NAME });
 });
 
 // Attivazione: rimuove le vecchie versioni della cache

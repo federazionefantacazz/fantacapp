@@ -7,8 +7,9 @@ Elenco aggiornato a ogni giro di controllo. Quando si corregge qualcosa, spostar
 |---|---|---|
 | Menu | Su iPhone (Safari e Chrome) la voce **Installa l'app** non compariva mai. | Sempre visibile su iPhone finché l'app non è installata, con le istruzioni per il browser usato. |
 | Aggiornamenti | Sull'app installata gli aggiornamenti non arrivavano: iOS riprende l'app invece di riaprirla e la nuova versione restava in attesa. | Al ritorno in primo piano (dopo 1 minuto) si applica da sola se non si sta modificando nulla; controllo ogni 30 minuti; "tira giù" aggiorna anche l'app. |
-| Maglie e stadio 3D | Dopo un po' (app in secondo piano) le foto 3D uscivano vuote per sempre: iOS toglie il contesto WebGL. | Palcoscenico ricreato quando il contesto è perso, foto vuote non salvate in cache, anteprime ridisegnate. |
-| Maglie | Disegno della maglia: una tela da 16 MB per ogni pezzo → su iPhone si superava il limite di memoria e la grafica restava vuota. | Una sola tela di lavoro, liberata alla fine. |
+| Sfondo | Su iPhone niente sfondo del tema (grigio), sfumatura gialla in alto e striscia gialla sotto la barra. | Fondo di html/body scuro come le barre; sfondo del tema in `#bg-layer` dentro `#app`. |
+| Avvio | L'app si apriva prima di aver scaricato sfondo, loghi e dati: su iPhone lo sfondo mancava. | Il logo resta finché i dati essenziali non sono arrivati (massimo 10 s). |
+| Aggiornamenti | Non si capiva se l'aggiornamento era arrivato. | Versione del service worker in basso a destra. |
 | iOS < 16.2 | Barre in basso e menu trasparenti (`color-mix` non supportato). | Colori di ripiego. |
 
 ## Corretti (dicembre 2026, giro completo con Firebase finto)

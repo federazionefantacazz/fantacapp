@@ -136,8 +136,31 @@
     hadController = true;
   });
 
+  // Versione installata (CACHE_NAME del service worker attivo) in basso a destra: si vede subito se c'è stato un
+  // aggiornamento. La chiede al service worker che controlla la pagina.
+  function showVersion(v) {
+    var el = document.getElementById('sw-version');
+    if (!el) {
+      if (!document.body) { document.addEventListener('DOMContentLoaded', function () { showVersion(v); }); return; }
+      el = document.createElement('div');
+      el.id = 'sw-version';
+      el.setAttribute('aria-hidden', 'true');
+      el.style.cssText = 'position:fixed;right:6px;bottom:calc(66px + var(--safe-b, 0px));z-index:1000;' +
+        'font:600 9px/1 system-ui,sans-serif;color:#fff;opacity:.45;pointer-events:none;' +
+        'text-shadow:0 0 3px rgba(0,0,0,.8);letter-spacing:.3px';
+      document.body.appendChild(el);
+    }
+    el.textContent = 'v' + String(v).replace(/^.*-v/, '');
+  }
+  function askVersion() {
+    if (sw.controller) sw.controller.postMessage({ type: 'GET_VERSION' });
+  }
+  askVersion();
+  sw.addEventListener('controllerchange', askVersion);
+
   sw.addEventListener('message', function (e) {
     var d = e.data || {};
+    if (d.type === 'sw-version') showVersion(d.version);
     if (d.type === 'precache-progress') gateProgress(d.done, d.total);
     else if (d.type === 'precache-failed') hideGate();
   });

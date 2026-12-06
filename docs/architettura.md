@@ -120,7 +120,12 @@ aggiorna la pagina aperta e il pannello del menu (`MenuPanel.refresh`).
 5. **Tira giù per aggiornare** (`refreshAll` in index.html): offline → avviso; online → rilegge `status`, `trades` e le
    partite della competizione, cerca una nuova versione dell'app (`registration.update()`), poi `refreshUI()`. Non parte
    sopra lo stadio 3D, campi di testo, finestre fisse o elementi con `data-no-ptr`.
-6. `goPage(start)`; con il live attivo si apre il live (stadio 3D compreso) prima di togliere il logo.
+6. `goPage(start)`. **Il logo resta finché non arrivano i dati essenziali** (`essentialsReady` in index.html): tema
+   della competizione, immagine di sfondo **scaricata** (`applyBackground` restituisce una promessa), logo della
+   competizione e loghi delle squadre, dati della pagina iniziale (`PAGE_NEEDS`). Al massimo 10 s
+   (`ESSENTIAL_MAX_MS`), poi si apre comunque. Anche al primo accesso (dopo la scelta della squadra) si vede il logo:
+   intestazione, pagine e barra restano nascoste finché c'è `html.resuming`. Con il live attivo si aspetta anche il
+   live (stadio 3D compreso).
 7. La libreria 3D si precarica dopo 2,5 s (`preloadStadium3D`), per live ed editor.
 
 ## 5. Stile e temi
