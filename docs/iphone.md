@@ -35,6 +35,9 @@ Qui le cose da sapere prima di toccare installazione, aggiornamenti, sfondo e co
 - Il colore `--bg` e l'immagine della competizione stanno in **`#bg-layer`**, primo figlio di `#app` in index.html,
   `position: absolute` con `z-index: -1`. Prima era un livello `fixed` con `translateZ(0)` nel `body` (anch'esso
   `fixed`): su iPhone non si vedeva e restava un fondo grigio. In admin.html il livello si crea ancora nel body.
+- **Prima i dati, poi l'app**: su iPhone l'app si apriva prima che lo sfondo fosse scaricato (si vedeva il fondo
+  vuoto). Ora la schermata col logo resta finché tema, sfondo, loghi e dati della pagina iniziale non sono arrivati
+  (massimo 10 s): vedi `essentialsReady` in index.html e docs/architettura.md §4.
 - Le modifiche al 3D provate per iPhone (contesto WebGL perso, tela unica nella maglia) sono state tolte su richiesta.
 
 ## 4. CSS

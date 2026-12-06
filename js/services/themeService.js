@@ -569,7 +569,11 @@ function ensureBgLayer() {
   return layer;
 }
 
-/** Imposta lo sfondo della competizione. URL vuoto = nessuno sfondo. */
+/**
+ * Imposta lo sfondo della competizione. URL vuoto = nessuno sfondo.
+ * Restituisce una promessa che finisce quando l'immagine è scaricata e mostrata (o non si è potuta scaricare,
+ * o è arrivato un altro sfondo): l'avvio la aspetta prima di togliere la schermata col logo.
+ */
 export function applyBackground(url) {
   const layer = ensureBgLayer();
   const clean = (typeof url === 'string') ? url.trim() : '';
@@ -578,26 +582,32 @@ export function applyBackground(url) {
   // Lo stesso sfondo è disponibile come variabile CSS (--comp-bg-image) per i pannelli
   // a schermo intero che coprono il livello di sfondo (es. pannelli del menu)
   const rootStyle = document.documentElement.style;
-
-  if (!clean) {
+  const clear = () => {
     layer.style.backgroundImage = 'none';
+    layer.dataset.url = '';
     rootStyle.setProperty('--comp-bg-image', 'none');
-    return;
-  }
+  };
+
+  if (!clean) { clear(); return Promise.resolve(); }
+  if (layer.dataset.url === clean) return Promise.resolve(); // già mostrato
 
   const safe = clean.replace(/['"\\()\s]/g, ch => '%' + ch.charCodeAt(0).toString(16).toUpperCase());
 
   // Precarico l'immagine: niente flash/scatti e nessun sfondo "a metà" sui dispositivi lenti
-  const img = new Image();
-  img.onload = () => {
-    if (token !== bgToken) return; // nel frattempo è arrivato un altro sfondo
-    layer.style.backgroundImage = `url("${safe}")`;
-    rootStyle.setProperty('--comp-bg-image', `url("${safe}")`);
-  };
-  img.onerror = () => {
-    if (token !== bgToken) return;
-    layer.style.backgroundImage = 'none';
-    rootStyle.setProperty('--comp-bg-image', 'none');
-  };
-  img.src = clean;
+  return new Promise(resolve => {
+    const img = new Image();
+    img.onload = () => {
+      if (token === bgToken) { // nel frattempo può essere arrivato un altro sfondo
+        layer.style.backgroundImage = `url("${safe}")`;
+        layer.dataset.url = clean;
+        rootStyle.setProperty('--comp-bg-image', `url("${safe}")`);
+      }
+      resolve();
+    };
+    img.onerror = () => {
+      if (token === bgToken) clear();
+      resolve();
+    };
+    img.src = clean;
+  });
 }
