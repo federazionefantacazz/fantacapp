@@ -1,3 +1,4 @@
+import { esc } from '../utils.js';
 export const ClassificaSection = {
   renderHTML() {
     return `
@@ -22,7 +23,7 @@ export const ClassificaSection = {
     if (!tbody) return;
     tbody.innerHTML = TEAMS.map(t => `
       <tr>
-        <td><strong>${t.name}</strong></td>
+        <td><strong>${esc(t.name)}</strong></td>
         <td><input type="number" step="0.5" id="rk-pts-${t.id}" class="input-login" style="width:70px;margin-bottom:0;padding:.3rem" value="${t.pts || 0}"></td>
         <td><input type="number" step="0.5" id="rk-lgw-${t.id}" class="input-login" style="width:70px;margin-bottom:0;padding:.3rem" value="${t.lastGW || 0}"></td>
         <td><input type="number" id="rk-w-${t.id}" class="input-login" style="width:55px;margin-bottom:0;padding:.3rem" value="${t.w || 0}"></td>

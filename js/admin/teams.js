@@ -1,9 +1,10 @@
-import { ref, set, update } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+import { ref, set, update, get } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
 // IMPORTA IL SERVIZIO CENTRALIZZATO PER L'UPLOAD (Verifica che il percorso relativo sia corretto)
 import { uploadImageToImgBB } from "../services/integrationImgBB.js"; 
 import { cropImage } from "../components/ImageCropper.js";
 import { createStaffEditor } from "../components/StaffEditor.js";
 import { getStaff, staffToSave, titleOf } from "../services/staffService.js";
+import { esc } from '../utils.js';
 
 export const TeamsSection = {
   db: null,
@@ -108,10 +109,10 @@ export const TeamsSection = {
       <tr>
         <td style="width:60px; text-align:center;">${logoHtml}</td>
         <td style="vertical-align:middle;">
-          <strong>${t.name}</strong>
-          ${t.motto ? `<br><small style="color:var(--text2);font-family:var(--font-sub,inherit); font-style:italic;">"${t.motto}"</small>` : ''}
+          <strong>${esc(t.name)}</strong>
+          ${t.motto ? `<br><small style="color:var(--text2);font-family:var(--font-sub,inherit); font-style:italic;">"${esc(t.motto)}"</small>` : ''}
         </td>
-        <td style="vertical-align:middle;">${getStaff(t).map(m => `${m.name} <small style="color:var(--text2);font-family:var(--font-sub,inherit);">(${titleOf(m)})</small>`).join('<br>') || '—'}</td>
+        <td style="vertical-align:middle;">${getStaff(t).map(m => `${esc(m.name)} <small style="color:var(--text2);font-family:var(--font-sub,inherit);">(${esc(titleOf(m))})</small>`).join('<br>') || '—'}</td>
         <td style="vertical-align:middle;"><span class="badge badge-green">${t.pts || 0} pts</span></td>
         <td style="vertical-align:middle;">
           <div style="display:flex; gap:.25rem;">
@@ -183,8 +184,13 @@ export const TeamsSection = {
       
       if (!this.isEditing) {
         // Generazione ID automatica (slug testuale pulito dai caratteri speciali)
-        targetId = name.toLowerCase().replace(/[^a-z0-9 ]/g, '').trim().replace(/\s+/g, '-');
-        if (!targetId) throw new Error("Nome non valido per generare un ID");
+        // lettere accentate senza accento (Città → citta), il resto tolto
+        const base = name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]/g, '').trim().replace(/\s+/g, '-');
+        if (!base) throw new Error("Nome non valido per generare un ID");
+        // un nome uguale (o quasi) a una squadra esistente dava lo stesso ID e la "set" la sovrascriveva tutta
+        // (divisa, stadio, proprietari...): si aggiunge -2, -3...
+        targetId = base;
+        for (let n = 2; (await get(ref(this.db, 'teams/' + targetId))).exists(); n++) targetId = `${base}-${n}`;
       }
 
       let finalLogoUrl = this.isEditing ? this.currentLogoUrl : '';

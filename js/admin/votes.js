@@ -1,4 +1,5 @@
 import { ref, onValue, set } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+import { esc } from '../utils.js';
 
 // Stato interno isolato del modulo
 let localVotes = {};
@@ -159,11 +160,11 @@ export const VotesSection = {
       
       return `
         <div class="vote-item" style="flex-direction: column; align-items: flex-start; gap: 0.5rem;">
-          <span style="font-weight:600;font-size:.85rem; color:#fff;">${p.name}</span>
+          <span style="font-weight:600;font-size:.85rem; color:var(--text);">${esc(p.name)}</span>
           <input type="number" 
                  step="0.5" 
                  class="input-login player-vote-input" 
-                 data-pid="${p.id}" 
+                 data-pid="${esc(p.id)}" 
                  value="${currentVote}" 
                  style="margin-bottom:0; padding: .4rem .5rem; font-size:.8rem;">
         </div>

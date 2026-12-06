@@ -27,7 +27,7 @@ export const PlayersSection = {
       if (confirm(`Vuoi svincolare ${giocatore.name}?`)) {
         try {
           if (!this._db) throw new Error("Database non inizializzato");
-          await update(ref(this._db, 'players/' + playerId), { teamId: null });
+          await update(ref(this._db, 'players/' + playerId), { teamId: null, prezzo: null });
           if (typeof window.toast === 'function') window.toast(`${giocatore.name} svincolato.`, 'ok');
         } catch (err) {
           if (typeof window.toast === 'function') window.toast("Errore durante lo svincolo", "err");
@@ -82,6 +82,7 @@ export const PlayersSection = {
             club: p.club || p.team || p.s || 'Svincolato',
             value: parseInt(p.value || p.q || p.fvm || 1),
             teamId: p.teamId || null,
+            prezzo: parseInt(p.prezzo ?? p.price, 10) || null,
             photoStandard: p.photoStandard || null,
             photoPersonal: p.photoPersonal || null
           }));
@@ -127,9 +128,13 @@ export const PlayersSection = {
         if (confirm(`Rilevati ${playersArray.length} calciatori pronti per l'importazione. Vuoi aggiornare il database Firebase?\n(I calciatori esistenti con lo stesso ID verranno aggiornati, i nuovi inseriti)`)) {
           if (!this._db) throw new Error("Database non inizializzato");
           
+          // solo i campi presenti nel file: squadra, prezzo, foto e prestito già salvati restano
+          // (prima si riscriveva tutto il giocatore e una nuova importazione svuotava le rose)
           const updates = {};
           playersArray.forEach(p => {
-            updates['players/' + p.id] = p;
+            Object.entries(p).forEach(([k, v]) => {
+              if (v !== null && v !== undefined && v !== '') updates[`players/${p.id}/${k}`] = v;
+            });
           });
 
           await update(ref(this._db), updates);
@@ -321,15 +326,15 @@ export const PlayersSection = {
     tbody.innerHTML = filtered.slice(0, 50).map(p => {
       const imgUrl = p.photoPersonal || p.photoStandard || '';
       const imgHTML = imgUrl 
-        ? `<img src="${imgUrl}" alt="${p.name}" style="width:32px; height:32px; object-fit:contain; border-radius:4px;">`
+        ? `<img src="${imgUrl}" alt="${esc(p.name)}" style="width:32px; height:32px; object-fit:contain; border-radius:4px;">`
         : `<div style="width:32px; height:32px; background:var(--bg3); display:flex; align-items:center; justify-content:center; border-radius:4px; font-size:0.7rem; color:var(--text3);font-family:var(--font-text3,inherit);"><i class="ri-user-3-line"></i></div>`;
 
       return `
       <tr>
         <td>${imgHTML}</td>
-        <td><strong>${p.name}</strong></td>
+        <td><strong>${esc(p.name)}</strong></td>
         <td><span class="badge ${p.role === 'P' ? 'badge-gray' : p.role === 'D' ? 'badge-blue' : p.role === 'C' ? 'badge-green' : 'badge-red'}">${p.role}</span></td>
-        <td>${p.club || 'Svincolato'}</td>
+        <td>${esc(p.club || 'Svincolato')}</td>
         <td><strong>${p.value || '—'}</strong></td>
         <td>
           <button class="btn btn-outline" style="padding: 0.3rem 0.6rem; font-size: 0.75rem; width: auto;" title="Ricarica campioncino standard" onclick="window.retryStandardPhoto('${p.id}', this)">Foto</button>

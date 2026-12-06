@@ -59,6 +59,8 @@ Guida per Claude (e per chi vuole capire come è fatta l'app). Le regole di lavo
 | `MatchCardResult.js`, `MatchCardVS.js` | Schede delle partite. |
 | `StaffEditor.js` | Allenatore, presidente, ecc. |
 | `MenuPanel.js` | Pannello dei menu (stile `.mp-*`, `.lv-chip`). |
+| `CreditiSquadra.js` | Riquadro "Crediti restanti" di una squadra (barra della spesa, giocatori per ruolo / massimo). |
+| `Skeleton.js` | Riquadri grigi animati di caricamento (`skeletonHTML(pagina)`), con la forma di ogni pagina. |
 
 ### Servizi — `js/services/`
 | File | Cosa fa |
@@ -74,20 +76,25 @@ Guida per Claude (e per chi vuole capire come è fatta l'app). Le regole di lavo
 | `imageCutout.js` | Toglie lo sfondo uniforme dalle immagini (loghi). |
 | `assetPreloader.js` | Scarica in anticipo le immagini (cache `fantacapp-images-v1`). |
 | `backNav.js` | Tasto Indietro del telefono: chiude prima finestre e pannelli aperti. |
+| `regoleLega.js` | Regole della lega (crediti, rosa e panchina per ruolo): `normalizeRegole`, `creditiSquadra`, `verificaAcquisto`, `ownerOf`. Crediti restanti = iniziali − somma di `prezzo` dei giocatori di proprietà (il prestito resta del proprietario; negli scambi il prezzo segue il giocatore; lo svincolo azzera il prezzo). |
+| `pullToRefresh.js` | "Tira giù per aggiornare" sulle pagine (`PullToRefresh.init(scroller, onRefresh)`). |
 | `connectivity.js` | Stato online/offline. |
 | `settingsService.js`, `favoritesService.js`, `staffService.js`, `palmaresService.js`, `playerStatsService.js`, `probabiliService.js` | Impostazioni, preferiti, staff, trofei vinti, statistiche, probabili formazioni. |
 
 ### Strumenti — `tools/`
 `tools/kit3d/`: script Python/Node per i colletti delle maglie e i **render di prova** (`render/render.sh`), vedi
 [tools/kit3d/README.md](../tools/kit3d/README.md).
+`tools/app-test/`: **giro di prova di tutta l'app** con Firebase finto e dati inventati, vedi [test.md](test.md).
 
 ## 3. Dati su Firebase (nodi principali)
 | Nodo | Contenuto |
 |---|---|
 | `teams/{id}` | Squadra: nome, logo, rosa, `kit` e `kit2` (prima e seconda maglia), `captainBand`, `stadium`, staff... |
-| `players/{id}` | Calciatori (nome, ruolo, squadra reale, quotazioni...). |
-| `competitions/{id}` | Competizioni: `matches`, `status`, tema (`themeId`), sfondo, regole del formato. |
+| `players/{id}` | Calciatori: `name`, `role` (P/D/C/A), `club`, `value` (quotazione), `teamId` (vuoto = svincolato), `prezzo` (crediti pagati dalla squadra proprietaria), `loan` (prestito), foto. La media voto **non** è salvata: si calcola dai voti (`PlayerStatsService.buildStats`). |
+| `competitions/{id}` | Competizioni: `type` (`campionato`, `misto`, `diretta`), `matches/gwN/couples/mK` (`homeId`, `awayId`, `finished`, `goalHome`/`goalAway`, `punteggioFinaleHome`/`Away`) e `matches/gwN/lineups/{teamId}`, `associazioniGwReali` (`{ "7": "gw2" }` = giornata 7 di Serie A → gw2), `classifica`, tema (`themeId`), sfondo. |
 | `status/live`, `status/currentRealGW`, `status/regole` | Diretta attiva, giornata reale corrente, bonus/malus della lega. |
+| `status/regoleLega` | **Regole della lega**: `crediti` iniziali (1000), `rosa` e `panchina` per ruolo (3-8-8-6 e 2-3-3-3). Vedi `services/regoleLega.js`. |
+| `votes/gwN/{idCalciatore}` | Voti della giornata N di Serie A (`voto`, gol, assist, cartellini...). |
 | `trades/{id}` | Scambi e prestiti del mercato. |
 | `trophies` | Trofei (palmarès). |
 | `themes/{id}` | Temi grafici creati dal Patron. |
@@ -106,8 +113,15 @@ aggiorna la pagina aperta e il pannello del menu (`MenuPanel.refresh`).
 2. `onAuthStateChanged`: senza login → schermata di accesso; account in attesa → messaggio; altrimenti scelta della
    squadra e avvio.
 3. Sottoscrizioni (`watch` di `offlineStore`) a squadre, giocatori, temi, trofei, competizione corrente.
-4. `goPage(start)`; con il live attivo si apre il live (stadio 3D compreso) prima di togliere il logo.
-5. La libreria 3D si precarica dopo 2,5 s (`preloadStadium3D`), per live ed editor.
+4. **Caricamento**: `loadedPaths` (index.html) segna i nodi già arrivati (copia locale o server); `PAGE_NEEDS` dice
+   quali servono a ogni pagina. Finché ne manca uno, `showSkeleton` mostra i riquadri grigi (`#page-skeleton`) al posto
+   della pagina; dopo 8 s senza dati (offline senza copia) la pagina si mostra comunque. **Pagina nuova → aggiungerla a
+   `PAGE_NEEDS` e a `Skeleton.js`.**
+5. **Tira giù per aggiornare** (`refreshAll` in index.html): offline → avviso; online → rilegge `status`, `trades` e le
+   partite della competizione, cerca una nuova versione dell'app (`registration.update()`), poi `refreshUI()`. Non parte
+   sopra lo stadio 3D, campi di testo, finestre fisse o elementi con `data-no-ptr`.
+6. `goPage(start)`; con il live attivo si apre il live (stadio 3D compreso) prima di togliere il logo.
+7. La libreria 3D si precarica dopo 2,5 s (`preloadStadium3D`), per live ed editor.
 
 ## 5. Stile e temi
 - Colori e font sono **variabili CSS** (`:root` in `index.html`): `--bg`, `--bg2`, `--bg3`, `--card`, `--border`,

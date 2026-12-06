@@ -1,4 +1,4 @@
-const CACHE_NAME = 'fantacapp-pwa-alpha-v1.1.0.59'; // Incrementa ad ogni modifica dei file statici
+const CACHE_NAME = 'fantacapp-pwa-alpha-v1.1.0.61'; // Incrementa ad ogni modifica dei file statici
 const IMAGE_CACHE = 'fantacapp-images-v1'; // riempita da js/services/assetPreloader.js: non va cancellata agli aggiornamenti
 // Librerie e font esterni (Firebase SDK, icone, Google Fonts): URL con versione fissa, restano tra un aggiornamento e l'altro
 const RUNTIME_CACHE = 'fantacapp-runtime-v1';
@@ -96,6 +96,8 @@ const ASSETS_TO_CACHE = [
   './js/services/pushService.js',
   './js/services/favoritesService.js',
   './js/services/staffService.js',
+  './js/services/regoleLega.js',
+  './js/services/pullToRefresh.js',
 
   // Componenti
   './js/components/AnteprimaClassifica.js',
@@ -113,6 +115,8 @@ const ASSETS_TO_CACHE = [
   './js/components/ColorPicker.js',
   './js/components/ImageCropper.js',
   './js/components/SelectSheet.js',
+  './js/components/Skeleton.js',
+  './js/components/CreditiSquadra.js',
   './js/components/CaptainBand.js',
   './js/components/StaffEditor.js',
 
@@ -139,6 +143,7 @@ const ASSETS_TO_CACHE = [
   // admin e servizi condivisi (themeService, calcoloMatch...) sono sempre della stessa versione
   './js/admin/dashboard.js',
   './js/admin/regole.js',
+  './js/admin/regoleLega.js',
   './js/admin/teams.js',
   './js/admin/trofei.js',
   './js/admin/palmares.js',
