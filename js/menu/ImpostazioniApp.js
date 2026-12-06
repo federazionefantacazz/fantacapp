@@ -2,6 +2,7 @@ import { esc, sid } from './menuUtils.js';
 import { sameId } from '../utils.js';
 import { NotificationCenter } from '../services/notificationCenter.js';
 import { notificationsSupported, permissionState } from '../services/notificationService.js';
+import { AssetPreloader } from '../services/assetPreloader.js';
 
 /**
  * Impostazioni dell'applicazione (per utente).
@@ -58,6 +59,7 @@ export const ImpostazioniApp = {
     this._render(STATE);
 
     root.addEventListener('click', async (e) => {
+      if (e.target.closest('#set-redownload')) return this._redownload();
       const btn = e.target.closest('button[data-choice]');
       if (!btn) return;
       await window.setUserSetting(btn.dataset.choice, btn.dataset.v);
@@ -123,6 +125,28 @@ export const ImpostazioniApp = {
         <option value="custom:${esc(t.id)}" data-icon="ri-palette-line" ${t.used.length ? `data-sub="${esc(t.used.join(', '))}"` : ''}>${esc(t.name)}</option>`).join('')}${legacy.map(c => `
         <option value="comp:${esc(c.id)}" ${c.logo ? `data-img="${esc(c.logo)}"` : 'data-icon="ri-trophy-line"'}>${esc(c.name || c.id)}</option>`).join('')}</optgroup>` : ''}`;
     return { html, value: values.includes(chosen) ? chosen : 'auto' };
+  },
+
+  /** Cancella e riscarica da ImgBB sfondi, loghi e foto; poi dice quali non si sono potuti scaricare. */
+  async _redownload() {
+    const btn = this._root && this._root.querySelector('#set-redownload');
+    const out = this._root && this._root.querySelector('#set-redownload-out');
+    if (!btn || btn.disabled) return;
+    if (!navigator.onLine) { out.innerHTML = '<span style="color:var(--accent3, #ff5c5c)">Sei offline: collegati a internet e riprova.</span>'; return; }
+    btn.disabled = true;
+    const label = btn.innerHTML;
+    const res = await AssetPreloader.redownloadAll(window.STATE, (n, tot) => {
+      btn.innerHTML = `<i class="ri-loader-4-line"></i> Scaricamento ${n}/${tot}`;
+    });
+    btn.disabled = false;
+    btn.innerHTML = label;
+    if (window.reloadBackground) window.reloadBackground();
+    if (!this._root) return;
+    const head = res.failed.length
+      ? `<div style="color:var(--accent3, #ff5c5c); margin-bottom:.3rem;">Scaricate ${res.ok} immagini su ${res.total}. Problemi:</div>`
+      : `<div style="color:var(--accent);">Tutte le immagini scaricate (${res.total}).</div>`;
+    out.innerHTML = head + res.failed.map(f => `
+      <div style="margin:.25rem 0; word-break:break-all;"><b>${esc(f.label)}</b>: ${esc(f.error)}<br><span style="opacity:.7; font-size:.72rem;">${esc(f.url)}</span></div>`).join('');
   },
 
   /** Notifiche sul dispositivo: accendere l'interruttore chiede il permesso (serve il tocco dell'utente). */
@@ -194,6 +218,17 @@ export const ImpostazioniApp = {
           </div>`).join('')}
       </div>
       ${this._notificheCard(s)}
+      <div class="mp-card">
+        <div class="mp-card-title">Immagini</div>
+        <div class="mp-row" style="flex-wrap:wrap;">
+          <div class="mp-row-main">
+            <div class="mp-row-label">Riscarica immagini</div>
+            <div class="mp-muted">Cancella sfondi, loghi e foto salvati su questo dispositivo e li scarica di nuovo da ImgBB. Utile se uno sfondo o un logo non si vede.</div>
+          </div>
+          <button class="mp-btn" id="set-redownload" style="width:100%;"><i class="ri-download-cloud-2-line"></i> Riscarica immagini</button>
+          <div id="set-redownload-out" class="mp-muted" style="width:100%;"></div>
+        </div>
+      </div>
       <div class="mp-muted" style="text-align:center;">Le impostazioni sono legate al tuo account e salvate anche su questo dispositivo.</div>
     `;
     const themeSel = this._root.querySelector('#set-theme');
