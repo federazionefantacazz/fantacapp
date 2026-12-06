@@ -1373,6 +1373,13 @@ function refreshBackground() {
   return applyBackground(show ? (window.STATE.compBackgroundUrl || '') : '');
 }
 
+// dopo "Riscarica immagini" (Impostazioni): si ridisegna lo sfondo con l'immagine appena scaricata
+window.reloadBackground = () => {
+  const layer = document.getElementById('bg-layer');
+  if (layer) layer.dataset.url = '';
+  return refreshBackground();
+};
+
 async function loadUserSettings(firebaseUser) {
   if (!firebaseUser) {
     window.STATE.settings = SettingsService.getDefaultSettings();

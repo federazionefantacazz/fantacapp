@@ -38,6 +38,10 @@ Qui le cose da sapere prima di toccare installazione, aggiornamenti, sfondo e co
 - **Prima i dati, poi l'app**: su iPhone l'app si apriva prima che lo sfondo fosse scaricato (si vedeva il fondo
   vuoto). Ora la schermata col logo resta finché tema, sfondo, loghi e dati della pagina iniziale non sono arrivati
   (massimo 10 s): vedi `essentialsReady` in index.html e docs/architettura.md §4.
+- **Riscarica immagini** (Impostazioni → Immagini, `AssetPreloader.redownloadAll`): svuota la cache
+  `fantacapp-images-v1`, riscarica sfondi, loghi e foto della propria rosa con `cache: 'reload'` (anche il service
+  worker la rispetta) e controlla che ogni immagine si apra. Segnala anche le immagini oltre circa 16 milioni di
+  pixel, che Safari su iPhone può non mostrare.
 - Le modifiche al 3D provate per iPhone (contesto WebGL perso, tela unica nella maglia) sono state tolte su richiesta.
 
 ## 4. CSS

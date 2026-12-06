@@ -30,6 +30,89 @@ export const AssetPreloader = {
     return Array.from(urls);
   },
 
+  /**
+   * Tutte le immagini utili, con una descrizione: sfondi (tema aperto, temi del Patron, competizioni), loghi delle
+   * competizioni e delle squadre, foto della propria rosa. Usato da "Riscarica immagini" (Impostazioni).
+   */
+  allImages(STATE) {
+    const list = [];
+    const seen = new Set();
+    const add = (url, label) => {
+      const u = typeof url === 'string' ? url.trim() : '';
+      if (!u || seen.has(u)) return;
+      seen.add(u);
+      list.push({ url: u, label });
+    };
+    add(STATE.compBackgroundUrl, 'Sfondo in uso');
+    Object.entries(STATE.customThemes || {}).forEach(([id, t]) => t && add(t.backgroundImage, `Sfondo del tema ${t.name || id}`));
+    (STATE.competitions || []).forEach(c => {
+      if (!c) return;
+      add(c.backgroundImage, `Sfondo di ${c.name || c.id}`);
+      add(c.logo, `Logo di ${c.name || c.id}`);
+    });
+    const teams = Array.isArray(STATE.teams) ? STATE.teams : Object.values(STATE.teams || {});
+    teams.forEach(t => t && add(t.logo, `Logo di ${t.name || t.id}`));
+    const priority = new Set(this.getPriorityUrls(STATE));
+    const players = Array.isArray(STATE.players) ? STATE.players : Object.values(STATE.players || {});
+    players.forEach(p => {
+      const photo = p && (p.photoPersonal || p.photoStandard);
+      if (photo && priority.has(photo)) add(photo, `Foto di ${p.name || p.id}`);
+    });
+    return list;
+  },
+
+  /**
+   * Cancella le immagini salvate sul dispositivo e le riscarica da capo (senza cache del browser).
+   * onProgress(fatte, totale). Restituisce { ok, failed: [{ url, label, error }] }.
+   */
+  async redownloadAll(STATE, onProgress) {
+    const list = this.allImages(STATE);
+    if ('caches' in window) {
+      try { await caches.delete(this.CACHE_NAME); } catch (e) { /* cache non disponibile */ }
+    }
+    let cache = null;
+    try { cache = 'caches' in window ? await caches.open(this.CACHE_NAME) : null; } catch (e) {}
+    const failed = [];
+    let done = 0, ok = 0;
+    const queue = list.slice();
+    const one = async (item) => {
+      try {
+        const res = await fetch(item.url, { mode: 'cors', cache: 'reload', credentials: 'omit' });
+        if (!res.ok) throw new Error(`errore ${res.status}`);
+        const blob = await res.clone().blob();
+        if (!blob.size) throw new Error('file vuoto');
+        if (blob.type && !blob.type.startsWith('image/')) throw new Error(`non è un'immagine (${blob.type})`);
+        const { w, h } = await this._decode(blob);
+        if (cache) await cache.put(item.url, res);
+        ok++;
+        // Safari su iPhone può non mostrare immagini enormi (oltre circa 16 milioni di pixel)
+        if (w * h > 16777216) failed.push({ ...item, error: `scaricata, ma troppo grande per iPhone (${w}×${h}): ricaricala più piccola` });
+      } catch (e) {
+        failed.push({ ...item, error: (e && e.message) || 'non scaricata' });
+      } finally {
+        done++;
+        if (onProgress) onProgress(done, list.length);
+      }
+    };
+    await Promise.all(Array.from({ length: 4 }, async () => { while (queue.length) await one(queue.shift()); }));
+    return { ok, total: list.length, failed };
+  },
+
+  /** Controlla che l'immagine si possa davvero disegnare (es. troppo grande per il telefono). */
+  _decode(blob) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(blob);
+      const img = new Image();
+      img.onload = () => {
+        URL.revokeObjectURL(url);
+        if (!img.naturalWidth) reject(new Error('immagine non leggibile'));
+        else resolve({ w: img.naturalWidth, h: img.naturalHeight });
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('il telefono non riesce ad aprire l\'immagine')); };
+      img.src = url;
+    });
+  },
+
   /** Mette subito in cache un'immagine appena caricata (logo / foto personale). */
   async cacheUrl(url) {
     if (!url || !('caches' in window)) return;

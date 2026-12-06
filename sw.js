@@ -1,4 +1,4 @@
-const CACHE_NAME = 'fantacapp-pwa-alpha-v1.1.0.64'; // Incrementa ad ogni modifica dei file statici
+const CACHE_NAME = 'fantacapp-pwa-alpha-v1.1.0.65'; // Incrementa ad ogni modifica dei file statici
 const IMAGE_CACHE = 'fantacapp-images-v1'; // riempita da js/services/assetPreloader.js: non va cancellata agli aggiornamenti
 // Librerie e font esterni (Firebase SDK, icone, Google Fonts): URL con versione fissa, restano tra un aggiornamento e l'altro
 const RUNTIME_CACHE = 'fantacapp-runtime-v1';
@@ -381,12 +381,13 @@ self.addEventListener('fetch', event => {
 
 async function imageResponse(request) {
   const cache = await caches.open(IMAGE_CACHE);
-  const cached = await cache.match(request.url);
+  const cached = request.cache === 'reload' ? null : await cache.match(request.url);
   // una copia "opaca" in cache non va bene per le richieste CORS (es. loghi dipinti sulla maglia 3D)
   if (cached && !(request.mode === 'cors' && cached.type === 'opaque')) return cached;
   try {
     // sempre in CORS: la risposta si può salvare senza il "peso" delle risposte opache e va bene anche per <img>
-    const res = await fetch(request.url, { mode: 'cors', credentials: 'omit' });
+    // "Riscarica immagini" (Impostazioni) chiede cache: 'reload': niente copia del browser
+    const res = await fetch(request.url, { mode: 'cors', credentials: 'omit', cache: request.cache === 'reload' ? 'reload' : 'default' });
     if (res.ok) {
       cache.put(request.url, res.clone()).then(() => trimImages(cache)).catch(() => {});
       return res;

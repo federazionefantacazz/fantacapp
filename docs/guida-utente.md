@@ -11,6 +11,8 @@ a Claude. Per i dettagli tecnici ci sono gli altri documenti in `docs/` (vedi [R
   competizioni, regole, temi grafici, materiale per le divise, trofei, notifiche, approvazione degli account.
 - I dati stanno su **Firebase**; le immagini caricate su **ImgBB**. L'app si installa sul telefono (PWA) e funziona
   anche senza rete con gli ultimi dati scaricati.
+- Uno sfondo o un logo non si vede? **Impostazioni → Immagini → Riscarica immagini**: cancella le immagini salvate sul
+  telefono, le riscarica da ImgBB e dice quali non si sono potute scaricare (e perché, es. immagine troppo grande).
 
 ## 2. Gli editor (Divisa e Stadio) dal telefono
 In alto resta sempre ferma l'**anteprima 3D**, con sotto *Annulla modifiche*, *Salva* e la **barra delle fasi**.
