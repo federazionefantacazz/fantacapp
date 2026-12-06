@@ -9562,7 +9562,7 @@ function buildCity(THREE, ext) {
     const n = Math.floor((len - ROAD) / 9);
     for (let i = 0; i < n; i++) {
       const f = (i + 0.5) / n;
-      lines.push([x0 + (x1 - x0) * f, -0.005, z0 + (z1 - z0) * f, vert ? 0.25 : 4, 0.02, vert ? 4 : 0.25]);
+      lines.push([x0 + (x1 - x0) * f, -0.005, z0 + (z1 - z0) * f, vert ? 0.4 : 4, 0.02, vert ? 4 : 0.4]);
     }
   }
   instanced(box, roadMat, roadBoxes);
@@ -9626,9 +9626,13 @@ function buildCity(THREE, ext) {
         if (abs(vCityN.y) < 0.5) {
           vec2 t = normalize(vec2(-vCityN.z, vCityN.x));
           float u = dot(vCityPos.xz, t) / 3.4, v = vCityPos.y / 3.2;
-          vec2 f = fract(vec2(u, v));
-          cWin = step(0.22, f.x) * step(f.x, 0.78) * step(0.3, f.y) * step(f.y, 0.82) * step(1.4, v);
-          cLit = step(0.62, cityHash(floor(vec2(u, v)) + floor(vCityN.xz * 3.0 + 7.0)));
+          vec2 f = fract(vec2(u, v)), fw = max(fwidth(vec2(u, v)), vec2(1e-4));
+          // bordi morbidi larghi un pixel; da lontano (finestre più piccole di un paio di pixel) il disegno sfuma nel
+          // colore medio della facciata: niente sfarfallio
+          vec2 a = smoothstep(vec2(0.22, 0.3) - fw, vec2(0.22, 0.3) + fw, f) * (1.0 - smoothstep(vec2(0.78, 0.82) - fw, vec2(0.78, 0.82) + fw, f));
+          float far = smoothstep(0.25, 0.6, max(fw.x, fw.y));
+          cWin = mix(a.x * a.y, 0.29, far) * step(1.4, v);
+          cLit = mix(step(0.62, cityHash(floor(vec2(u, v)) + floor(vCityN.xz * 3.0 + 7.0))), 0.38, far);
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.16, 0.2, 0.26), cWin * 0.85);
         } else {
           diffuseColor.rgb *= 0.78;
@@ -9770,6 +9774,9 @@ class Stage {
 
   /** Mostra lo stadio: ricostruisce la geometria solo se cambia la struttura, altrimenti cambia i colori (logo: tela o null). */
   setStadium(st, logo = null, entranceImg = null, cubeImg = null) {
+    // (i colori rimettono a posto alcuni materiali: si riparte dai valori pieni e dopo si riammorbidisce)
+    if (this._softMats) for (const { m, ns, bs, r, mt } of this._softMats) { if (ns) m.normalScale.copy(ns); if (m.bumpMap) m.bumpScale = bs; m.roughness = r; m.metalness = mt; }
+    this._softBuilt = null; this._softMats = null;
     if (!this.built || this.built.key !== geomKey(st)) {
       if (this.built) { this.scene.remove(this.built.group); this.built.dispose(); }
       this.built = buildStadium(this.L, st);
@@ -10045,12 +10052,37 @@ class Stage {
     if (this.built) this.fit();
   }
 
+  /**
+   * Da lontano i dettagli più piccoli di un pixel (rilievi delle texture, riflessi delle lamiere e dei vetri) brillano a
+   * puntini e tremano muovendo la camera: più ci si allontana più i rilievi si appiattiscono e le superfici diventano
+   * opache (da vicino tutto come prima).
+   */
+  _soften(d) {
+    if (!this.built) return;
+    const k = Math.min(1, Math.max(0, (d / Math.max(1, this.dist) - 0.9) / 0.9)); // (fino alla vista aerea normale niente)
+    const key = Math.round(k * 20);
+    if (this._softKey === key && this._softBuilt === this.built) return;
+    if (this._softBuilt !== this.built) {
+      this._softBuilt = this.built;
+      const set = new Set();
+      this.scene.traverse(o => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { if (m.isMeshStandardMaterial) set.add(m); }); });
+      this._softMats = [...set].map(m => ({ m, ns: m.normalScale ? m.normalScale.clone() : null, bs: m.bumpScale, r: m.roughness, mt: m.metalness }));
+    }
+    this._softKey = key;
+    const f = key / 20;
+    for (const { m, ns, bs, r, mt } of this._softMats) {
+      if (m.normalMap && ns) m.normalScale.copy(ns).multiplyScalar(1 - 0.85 * f);
+      if (m.bumpMap) m.bumpScale = bs * (1 - 0.85 * f);
+      m.roughness = r + (Math.max(r, 0.6) - r) * f;
+      m.metalness = mt * (1 - 0.5 * f);
+    }
+  }
+
   render() {
     // con la città la nebbia parte oltre il punto guardato: da vicino e da lontano si vede tutto intorno allo stadio
-    if (this.city) {
-      const t = this.controls ? this.controls.target : this.target, d = this.camera.position.distanceTo(t);
-      this.city.fog.near = d + 350; this.city.fog.far = d + 1900;
-    }
+    const t = this.controls ? this.controls.target : this.target, d = this.camera.position.distanceTo(t);
+    if (this.city) { this.city.fog.near = d + 350; this.city.fog.far = d + 1900; }
+    this._soften(d);
     this.renderer.render(this.scene, this.camera);
     if (this.afterRender) this.afterRender();
   }
