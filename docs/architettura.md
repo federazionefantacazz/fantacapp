@@ -59,6 +59,7 @@ Guida per Claude (e per chi vuole capire come è fatta l'app). Le regole di lavo
 | `MatchCardResult.js`, `MatchCardVS.js` | Schede delle partite. |
 | `StaffEditor.js` | Allenatore, presidente, ecc. |
 | `MenuPanel.js` | Pannello dei menu (stile `.mp-*`, `.lv-chip`). |
+| `Skeleton.js` | Riquadri grigi animati di caricamento (`skeletonHTML(pagina)`), con la forma di ogni pagina. |
 
 ### Servizi — `js/services/`
 | File | Cosa fa |
@@ -74,6 +75,7 @@ Guida per Claude (e per chi vuole capire come è fatta l'app). Le regole di lavo
 | `imageCutout.js` | Toglie lo sfondo uniforme dalle immagini (loghi). |
 | `assetPreloader.js` | Scarica in anticipo le immagini (cache `fantacapp-images-v1`). |
 | `backNav.js` | Tasto Indietro del telefono: chiude prima finestre e pannelli aperti. |
+| `pullToRefresh.js` | "Tira giù per aggiornare" sulle pagine (`PullToRefresh.init(scroller, onRefresh)`). |
 | `connectivity.js` | Stato online/offline. |
 | `settingsService.js`, `favoritesService.js`, `staffService.js`, `palmaresService.js`, `playerStatsService.js`, `probabiliService.js` | Impostazioni, preferiti, staff, trofei vinti, statistiche, probabili formazioni. |
 
@@ -108,8 +110,15 @@ aggiorna la pagina aperta e il pannello del menu (`MenuPanel.refresh`).
 2. `onAuthStateChanged`: senza login → schermata di accesso; account in attesa → messaggio; altrimenti scelta della
    squadra e avvio.
 3. Sottoscrizioni (`watch` di `offlineStore`) a squadre, giocatori, temi, trofei, competizione corrente.
-4. `goPage(start)`; con il live attivo si apre il live (stadio 3D compreso) prima di togliere il logo.
-5. La libreria 3D si precarica dopo 2,5 s (`preloadStadium3D`), per live ed editor.
+4. **Caricamento**: `loadedPaths` (index.html) segna i nodi già arrivati (copia locale o server); `PAGE_NEEDS` dice
+   quali servono a ogni pagina. Finché ne manca uno, `showSkeleton` mostra i riquadri grigi (`#page-skeleton`) al posto
+   della pagina; dopo 8 s senza dati (offline senza copia) la pagina si mostra comunque. **Pagina nuova → aggiungerla a
+   `PAGE_NEEDS` e a `Skeleton.js`.**
+5. **Tira giù per aggiornare** (`refreshAll` in index.html): offline → avviso; online → rilegge `status`, `trades` e le
+   partite della competizione, cerca una nuova versione dell'app (`registration.update()`), poi `refreshUI()`. Non parte
+   sopra lo stadio 3D, campi di testo, finestre fisse o elementi con `data-no-ptr`.
+6. `goPage(start)`; con il live attivo si apre il live (stadio 3D compreso) prima di togliere il logo.
+7. La libreria 3D si precarica dopo 2,5 s (`preloadStadium3D`), per live ed editor.
 
 ## 5. Stile e temi
 - Colori e font sono **variabili CSS** (`:root` in `index.html`): `--bg`, `--bg2`, `--bg3`, `--card`, `--border`,

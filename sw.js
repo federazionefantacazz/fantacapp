@@ -96,6 +96,7 @@ const ASSETS_TO_CACHE = [
   './js/services/pushService.js',
   './js/services/favoritesService.js',
   './js/services/staffService.js',
+  './js/services/pullToRefresh.js',
 
   // Componenti
   './js/components/AnteprimaClassifica.js',
@@ -113,6 +114,7 @@ const ASSETS_TO_CACHE = [
   './js/components/ColorPicker.js',
   './js/components/ImageCropper.js',
   './js/components/SelectSheet.js',
+  './js/components/Skeleton.js',
   './js/components/CaptainBand.js',
   './js/components/StaffEditor.js',
 

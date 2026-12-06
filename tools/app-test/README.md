@@ -11,6 +11,7 @@ telefono (390×844).
 | `run.js` | Avvia il browser, entra nell'app con la squadra `team-1`, apre le pagine e salva uno screenshot per passo, stampando gli errori della console. |
 | `giro-menu.js` | Passi extra: pannelli del menu, scheda squadra + Info Club, replay dell'ultima partita. |
 | `giro-live.js` | Passi extra con la diretta attiva (usare con `PRE="window.__MOCKDB.status.live = true"`). |
+| `giro-caricamento.js` | Riquadri grigi di caricamento (con `PRE="window.__MOCKSLOW = { players: 6000, competitions: 6000 }" STEPS=`) e gesto "tira giù per aggiornare". |
 | `giro-admin.js` | Tutte le sezioni dell'area Patron (usare con `URL=admin.html STEPS=`). |
 
 ## Come si usa

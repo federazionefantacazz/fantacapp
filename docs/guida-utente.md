@@ -63,6 +63,13 @@ In alto resta sempre ferma l'**anteprima 3D**, con sotto *Annulla modifiche*, *S
 | Versione della cache (aggiornamenti) | `sw.js`, riga `CACHE_NAME` |
 | Bug noti e idee | [bug-e-idee.md](bug-e-idee.md) |
 
+## Aggiornare e caricamento
+- **Tira giù** la pagina col dito (quando sei già in cima): compare un cerchietto con la freccia; lascia quando è
+  colorato e l'app riprende gli ultimi dati e controlla se c'è una nuova versione. Senza rete ti avvisa che stai vedendo
+  i dati dell'ultimo aggiornamento.
+- La prima volta (o dopo aver cancellato i dati) mentre arrivano i dati vedi dei **riquadri grigi animati** con la forma
+  della pagina, invece di una pagina vuota.
+
 ## Classifica live e simulata
 In alto nella pagina Classifica ci sono tre pulsanti (se ne usa uno alla volta):
 - **Ufficiale**: la classifica salvata dal Patron.

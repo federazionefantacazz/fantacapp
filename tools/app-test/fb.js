@@ -14,7 +14,8 @@ function notify(p) { const a = parts(p).join('/'); setTimeout(() => listeners.sl
 export const initializeApp = () => ({}), getDatabase = () => ({});
 export const ref = (db, p) => ({ path: parts(p).join('/'), key: parts(p).at(-1) || null, toString() { return this.path; } });
 export const query = (r) => r, orderByChild = () => ({}), limitToLast = () => ({}), limitToFirst = () => ({}), equalTo = () => ({}), child = (r, c) => ref(null, r.path + '/' + c);
-export function onValue(r, cb) { const l = { path: r.path, cb }; listeners.push(l); setTimeout(() => cb(snap(r.path)), 5); return () => { const i = listeners.indexOf(l); if (i >= 0) listeners.splice(i, 1); }; }
+// window.__MOCKSLOW = { 'players': 3000 }: quei nodi arrivano in ritardo (per vedere i riquadri di caricamento)
+export function onValue(r, cb) { const l = { path: r.path, cb }; listeners.push(l); const slow = Object.entries(window.__MOCKSLOW || {}).find(([k]) => r.path.startsWith(k)); setTimeout(() => cb(snap(r.path)), 5 + (slow ? slow[1] : 0)); return () => { const i = listeners.indexOf(l); if (i >= 0) listeners.splice(i, 1); }; }
 export const off = () => {};
 export async function get(r) { return snap(r.path); }
 export async function set(r, v) { setAt(r.path, v); notify(r.path); }

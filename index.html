@@ -299,6 +299,8 @@ body {
   margin-right: -10px;
   width: calc(100% + 20px);
 }
+/* dati non ancora arrivati: al posto della pagina i riquadri grigi (#page-skeleton, js/components/Skeleton.js) */
+#dynamic-pages-container.is-loading .page.active { display: none; }
 .page.active {
   display: block;
   animation: fadeIn 0.25s ease-out;
@@ -735,7 +737,7 @@ html:not(.booted) #offline-banner{top:calc(env(safe-area-inset-top, 0px) + .75re
 </div>
 
 <script type="module">
-import { db, auth, ref, onValue, set, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, sendPasswordResetEmail } from './js/firebase-config.js';
+import { db, auth, ref, onValue, set, get, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, sendPasswordResetEmail } from './js/firebase-config.js';
 import { isPatron } from './js/services/roleService.js';
 import { patronExists, registerAccount, getAccessStatus, watchAccessStatus, watchAccountRequests, ensurePatronFlag, notifyNewRequest, STATUS_APPROVED, STATUS_REJECTED } from './js/services/accountService.js';
 import { applyThemeVars, applyThemeCss, applyBackground, cacheUserTheme, getCachedUserTheme, syncStatusBarColor, compThemeSource, LAST_UID_KEY } from './js/services/themeService.js';
@@ -768,6 +770,8 @@ import { BackNav } from './js/services/backNav.js';
 import { Connectivity } from './js/services/connectivity.js';
 import { installSelectSheets } from './js/components/SelectSheet.js';
 import { leadersLine } from './js/services/staffService.js';
+import { skeletonHTML } from './js/components/Skeleton.js';
+import { PullToRefresh } from './js/services/pullToRefresh.js';
 
 // tutte le tendine (<select>) diventano la lista dell'app al posto della scelta del sistema
 installSelectSheets();
@@ -777,8 +781,12 @@ startThemePreview();
 // Dati di Firebase con copia locale: all'avvio (anche offline) si vede subito l'ultimo stato noto
 // cachedPaths = nodi che mostrano ancora la copia locale (non ancora riallineati col server)
 const cachedPaths = new Set();
+// loadedPaths = nodi già arrivati almeno una volta (copia locale o server): finché mancano quelli di una pagina
+// si vedono i riquadri grigi di caricamento (PAGE_NEEDS, showSkeleton). "matches" = partite della competizione aperta.
+const loadedPaths = new Set();
 const watch = (path, cb, onErr) => OfflineStore.watch(path, snap => {
   if (snap.fromCache) cachedPaths.add(path); else cachedPaths.delete(path);
+  loadedPaths.add(path);
   cb(snap);
 }, onErr);
 Connectivity.init();
@@ -966,6 +974,7 @@ function caricaDatiCompetizione(compId) {
   const subCached = (path, cb) => compUnsubs.push(watch(path, cb));
   
   window.STATE.matches = {};
+  loadedPaths.delete('matches');
   
   sub(ref(db, 'status/live'), snap => {
     const liveAttivo = !!snap.val();
@@ -977,6 +986,7 @@ function caricaDatiCompetizione(compId) {
 
   subCached(`competitions/${compId}/matches`, snap => { 
     window.STATE.matches = snap.val() || {}; 
+    loadedPaths.add('matches');
     refreshUI(); 
   });
 }
@@ -1525,8 +1535,13 @@ function bootApp() {
       ${MercatoPage.renderHTML()}
       ${TeamsPage.renderHTML()}
       <div id="page-live" class="page"><div id="live-match-container"></div></div>
+      <div id="page-skeleton" style="display:none"></div>
     `;
   }
+  // senza rete e senza copia locale i dati non arrivano: dopo 8 s si mostrano comunque le pagine (vuote)
+  setTimeout(() => { window.STATE.loadGiveUp = true; refreshUI(); }, 8000);
+  // aggiorna tirando giù la pagina col dito
+  PullToRefresh.init(document.getElementById('dynamic-pages-container'), refreshAll);
 
   document.getElementById('page-login').style.display = 'none';
   document.getElementById('nav').style.display = 'flex';
@@ -1605,6 +1620,7 @@ function refreshUI() {
   if (!document.getElementById('page-home')) return;
 
   const current = window.STATE.currentPage;
+  if (showSkeleton(current)) return;
   if (current === 'home') HomePage.render(window.STATE);
   else if (current === 'calendario') CalendarioPage.render(window.STATE);
   else if (current === 'classifica') ClassificaPage.render(window.STATE);
@@ -1630,6 +1646,48 @@ function refreshUI() {
     
     LiveMatchModule.init(db, myTeamId, currentCompId);
     LiveMatchModule.startLiveTracking(gwCorrenteReale, associazioni);
+  }
+}
+
+// Nodi che servono a ogni pagina: finché non sono arrivati si vedono i riquadri grigi (js/components/Skeleton.js)
+const PAGE_NEEDS = {
+  home: ['teams', 'players', 'competitions', 'matches'],
+  calendario: ['teams', 'competitions', 'matches'],
+  classifica: ['teams', 'competitions', 'matches'],
+  formazione: ['players', 'competitions', 'matches', 'votes'],
+  mercato: ['teams', 'players', 'trades'],
+  teams: ['teams', 'players'],
+};
+/** Mostra/toglie lo scheletro della pagina; true = dati non ancora pronti (non disegnare la pagina). */
+function showSkeleton(page) {
+  const sk = document.getElementById('page-skeleton');
+  const need = PAGE_NEEDS[page];
+  const waiting = !!need && !window.STATE.loadGiveUp && need.some(p => !loadedPaths.has(p));
+  const container = document.getElementById('dynamic-pages-container');
+  if (container) container.classList.toggle('is-loading', waiting);
+  if (sk) {
+    if (waiting && sk.dataset.kind !== page) { sk.innerHTML = skeletonHTML(page); sk.dataset.kind = page; }
+    if (!waiting && sk.dataset.kind) { sk.innerHTML = ''; sk.dataset.kind = ''; }
+    sk.style.display = waiting ? 'block' : 'none';
+  }
+  return waiting;
+}
+
+/** "Tira giù per aggiornare": rilegge dal server i nodi principali, cerca una nuova versione dell'app, ridisegna. */
+async function refreshAll() {
+  if (Connectivity.isOffline()) {
+    window.showToast('Sei offline: vedi i dati dell\'ultimo aggiornamento', 'err');
+    return;
+  }
+  const compId = window.STATE.currentCompetition;
+  const paths = ['status', 'trades', ...(compId ? [`competitions/${compId}/matches`] : [])];
+  try {
+    if ('serviceWorker' in navigator) navigator.serviceWorker.getRegistration().then(r => r && r.update()).catch(() => {});
+    await OfflineStore.withTimeout(Promise.all(paths.map(p => get(ref(db, p)))), 8000);
+    refreshUI();
+    window.showToast('Aggiornato', 'ok');
+  } catch (e) {
+    window.showToast('Aggiornamento non riuscito, riprova', 'err');
   }
 }
 

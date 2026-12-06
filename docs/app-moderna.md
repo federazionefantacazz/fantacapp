@@ -23,9 +23,8 @@ cosa fare dopo. Ordine = utilità per una lega di amici, non difficoltà.
    WhatsApp. Le immagini PNG l'app le sa già creare (`renderKitImage`, `renderStadiumImage`).
 3. **Account**: cambio password ed email dalle Impostazioni, **eliminazione dell'account**, pagina **Privacy**.
    Obbligatori se un giorno l'app va su Play Store / App Store (e per il GDPR).
-4. **Caricamento "a scheletro"**: oggi alcune pagine restano vuote un attimo mentre arrivano i dati; le app moderne
-   mostrano dei riquadri grigi animati al posto del contenuto.
-5. **Aggiorna tirando giù** (pull-to-refresh) sulle pagine principali: gesto che tutti si aspettano.
+4. ~~Caricamento "a scheletro"~~ **fatto** (dicembre 2026): riquadri grigi animati con la forma della pagina.
+5. ~~Aggiorna tirando giù~~ **fatto** (dicembre 2026): `js/services/pullToRefresh.js`.
 
 ### Utile
 6. **Statistiche della squadra**: punti per giornata in un grafico, miglior giocatore, record della lega, confronto

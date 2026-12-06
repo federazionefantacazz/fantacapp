@@ -8,6 +8,9 @@ Strumenti in [`tools/app-test/`](../tools/app-test/README.md): Firebase finto in
 (`data.js`) e `run.js` che apre le pagine a misura di telefono, salva uno screenshot per passo e stampa gli errori
 della console. Comandi pronti nel README della cartella.
 
+Per vedere i riquadri di caricamento: `PRE="window.__MOCKSLOW = { players: 6000 }"` (quei nodi arrivano dopo 6 s).
+Il contesto del browser è "telefono" (`hasTouch`): i gesti si simulano con `Input.dispatchTouchEvent` di CDP.
+
 Cosa guardare negli screenshot:
 - testi con `<b>` **visibili come testo** (es. `Real <b>Bufala</b>`): vuol dire che `esc()` funziona. Se invece la
   parola appare in grassetto, quel punto mette nell'HTML un testo dell'utente senza protezione → correggere con `esc`;
