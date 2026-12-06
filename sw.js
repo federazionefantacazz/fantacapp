@@ -96,6 +96,7 @@ const ASSETS_TO_CACHE = [
   './js/services/pushService.js',
   './js/services/favoritesService.js',
   './js/services/staffService.js',
+  './js/services/regoleLega.js',
   './js/services/pullToRefresh.js',
 
   // Componenti
@@ -115,6 +116,7 @@ const ASSETS_TO_CACHE = [
   './js/components/ImageCropper.js',
   './js/components/SelectSheet.js',
   './js/components/Skeleton.js',
+  './js/components/CreditiSquadra.js',
   './js/components/CaptainBand.js',
   './js/components/StaffEditor.js',
 
@@ -141,6 +143,7 @@ const ASSETS_TO_CACHE = [
   // admin e servizi condivisi (themeService, calcoloMatch...) sono sempre della stessa versione
   './js/admin/dashboard.js',
   './js/admin/regole.js',
+  './js/admin/regoleLega.js',
   './js/admin/teams.js',
   './js/admin/trofei.js',
   './js/admin/palmares.js',

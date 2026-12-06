@@ -59,6 +59,7 @@ Guida per Claude (e per chi vuole capire come è fatta l'app). Le regole di lavo
 | `MatchCardResult.js`, `MatchCardVS.js` | Schede delle partite. |
 | `StaffEditor.js` | Allenatore, presidente, ecc. |
 | `MenuPanel.js` | Pannello dei menu (stile `.mp-*`, `.lv-chip`). |
+| `CreditiSquadra.js` | Riquadro "Crediti restanti" di una squadra (barra della spesa, giocatori per ruolo / massimo). |
 | `Skeleton.js` | Riquadri grigi animati di caricamento (`skeletonHTML(pagina)`), con la forma di ogni pagina. |
 
 ### Servizi — `js/services/`
@@ -75,6 +76,7 @@ Guida per Claude (e per chi vuole capire come è fatta l'app). Le regole di lavo
 | `imageCutout.js` | Toglie lo sfondo uniforme dalle immagini (loghi). |
 | `assetPreloader.js` | Scarica in anticipo le immagini (cache `fantacapp-images-v1`). |
 | `backNav.js` | Tasto Indietro del telefono: chiude prima finestre e pannelli aperti. |
+| `regoleLega.js` | Regole della lega (crediti, rosa e panchina per ruolo): `normalizeRegole`, `creditiSquadra`, `verificaAcquisto`, `ownerOf`. Crediti restanti = iniziali − somma di `prezzo` dei giocatori di proprietà (il prestito resta del proprietario; negli scambi il prezzo segue il giocatore; lo svincolo azzera il prezzo). |
 | `pullToRefresh.js` | "Tira giù per aggiornare" sulle pagine (`PullToRefresh.init(scroller, onRefresh)`). |
 | `connectivity.js` | Stato online/offline. |
 | `settingsService.js`, `favoritesService.js`, `staffService.js`, `palmaresService.js`, `playerStatsService.js`, `probabiliService.js` | Impostazioni, preferiti, staff, trofei vinti, statistiche, probabili formazioni. |
@@ -88,9 +90,10 @@ Guida per Claude (e per chi vuole capire come è fatta l'app). Le regole di lavo
 | Nodo | Contenuto |
 |---|---|
 | `teams/{id}` | Squadra: nome, logo, rosa, `kit` e `kit2` (prima e seconda maglia), `captainBand`, `stadium`, staff... |
-| `players/{id}` | Calciatori: `name`, `role` (P/D/C/A), `club`, `value` (quotazione), `teamId` (vuoto = svincolato), foto. La media voto **non** è salvata: si calcola dai voti (`PlayerStatsService.buildStats`). |
+| `players/{id}` | Calciatori: `name`, `role` (P/D/C/A), `club`, `value` (quotazione), `teamId` (vuoto = svincolato), `prezzo` (crediti pagati dalla squadra proprietaria), `loan` (prestito), foto. La media voto **non** è salvata: si calcola dai voti (`PlayerStatsService.buildStats`). |
 | `competitions/{id}` | Competizioni: `type` (`campionato`, `misto`, `diretta`), `matches/gwN/couples/mK` (`homeId`, `awayId`, `finished`, `goalHome`/`goalAway`, `punteggioFinaleHome`/`Away`) e `matches/gwN/lineups/{teamId}`, `associazioniGwReali` (`{ "7": "gw2" }` = giornata 7 di Serie A → gw2), `classifica`, tema (`themeId`), sfondo. |
 | `status/live`, `status/currentRealGW`, `status/regole` | Diretta attiva, giornata reale corrente, bonus/malus della lega. |
+| `status/regoleLega` | **Regole della lega**: `crediti` iniziali (1000), `rosa` e `panchina` per ruolo (3-8-8-6 e 2-3-3-3). Vedi `services/regoleLega.js`. |
 | `votes/gwN/{idCalciatore}` | Voti della giornata N di Serie A (`voto`, gol, assist, cartellini...). |
 | `trades/{id}` | Scambi e prestiti del mercato. |
 | `trophies` | Trofei (palmarès). |

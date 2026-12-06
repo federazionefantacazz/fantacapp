@@ -1,13 +1,26 @@
-import { ref, update } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
-import { esc } from '../utils.js';
+import { ref, update, onValue } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+import { esc, sameId } from '../utils.js';
+import { normalizeRegole, creditiSquadra, verificaAcquisto, prezzoOf, ROLES } from '../services/regoleLega.js';
 
 export const MercatoSection = {
   db: null,
   rawPlayers: [],
   selectedTeamId: null, // Mantiene in memoria l'ultima squadra selezionata
+  rawTeams: [],
+  regole: normalizeRegole(null), // Regole della lega (crediti, limiti della rosa): status/regoleLega
 
   init(databaseInstance) {
     this.db = databaseInstance;
+    onValue(ref(this.db, 'status/regoleLega'), snap => {
+      this.regole = normalizeRegole(snap.val());
+      this._renderTeamInfo();
+    });
+    // prezzo pagato modificato dalla tabella (giocatori già in rosa)
+    document.addEventListener('change', (e) => {
+      const inp = e.target.closest?.('#mercatoTableBody [data-prezzo]');
+      if (inp) this.setPrice(inp.dataset.prezzo, inp.value);
+      if (e.target.id === 'mTeamSelect') { this.selectedTeamId = e.target.value; this._renderTeamInfo(); }
+    });
 
     // Espone i metodi globali richiesti dal DOM (attributi onclick)
     window.assignPlayerToTeam = () => this.assignPlayerToTeam();
@@ -34,6 +47,13 @@ export const MercatoSection = {
           </div>
           
         </div>
+        <div style="display:flex; gap:1rem; align-items:flex-end; margin-bottom:1rem; flex-wrap:wrap;">
+          <div style="width:160px;">
+            <label class="label" for="mPrice">Prezzo pagato (crediti)</label>
+            <input type="number" id="mPrice" min="0" step="1" placeholder="es. 25" style="width:100%; background:var(--bg3); border:1px solid var(--border); border-radius:6px; color:var(--text); padding:.65rem; font-size:.9rem;">
+          </div>
+          <div id="mTeamInfo" style="flex:1; min-width:180px; font-size:.8rem; color:var(--text2); font-family:var(--font-sub,inherit); padding-bottom:.4rem;"></div>
+        </div>
         <button class="btn btn-green" onclick="window.assignPlayerToTeam()">Conferma Assegnazione</button>
       </div>
 
@@ -42,7 +62,7 @@ export const MercatoSection = {
         <div class="table-wrapper">
           <table>
             <thead>
-              <tr><th>Giocatore</th><th>Ruolo</th><th>Club</th><th>Squadra Fanta</th><th>Azioni</th></tr>
+              <tr><th>Giocatore</th><th>Ruolo</th><th>Club</th><th>Squadra Fanta</th><th>Prezzo</th><th>Azioni</th></tr>
             </thead>
             <tbody id="mercatoTableBody"></tbody>
           </table>
@@ -52,7 +72,8 @@ export const MercatoSection = {
   },
 
   render({ PLAYERS, TEAMS }) {
-    this.rawPlayers = PLAYERS;
+    this.rawPlayers = PLAYERS || [];
+    this.rawTeams = TEAMS || [];
 
     this._populateInputs(PLAYERS, TEAMS);
     this._renderTable(PLAYERS, TEAMS);
@@ -83,6 +104,21 @@ export const MercatoSection = {
     if (this.selectedTeamId && TEAMS.some(t => t.id === this.selectedTeamId)) {
       tSelect.value = this.selectedTeamId;
     }
+    this._renderTeamInfo();
+  },
+
+  /** Crediti restanti e giocatori per ruolo della squadra scelta (sotto il modulo di assegnazione). */
+  _renderTeamInfo() {
+    const box = document.getElementById('mTeamInfo');
+    const tId = document.getElementById('mTeamSelect')?.value;
+    if (!box) return;
+    if (!tId) { box.innerHTML = ''; return; }
+    const c = creditiSquadra(tId, this.rawPlayers, this.regole);
+    const roles = ROLES.map(r => {
+      const full = c.perRuolo[r] >= c.limiti[r];
+      return `<span style="color:${full ? 'var(--gold, #f5c518)' : 'var(--text)'}">${r} ${c.perRuolo[r]}/${c.limiti[r]}</span>`;
+    }).join(' · ');
+    box.innerHTML = `<i class="ri-coins-line"></i> Restano <b style="color:${c.restanti < 0 ? 'var(--accent3, #ff5c5c)' : 'var(--accent)'}">${c.restanti}</b> crediti su ${c.iniziali} · ${roles}`;
   },
 
   _renderTable(PLAYERS, TEAMS) {
@@ -101,6 +137,7 @@ export const MercatoSection = {
           <td><span class="badge ${p.role === 'P' ? 'badge-gray' : p.role === 'D' ? 'badge-blue' : p.role === 'C' ? 'badge-green' : 'badge-red'}">${p.role}</span></td>
           <td>${esc(p.club || 'Svincolato')}</td>
           <td>${teamBadge}</td>
+          <td>${p.teamId ? `<input type="number" min="0" step="1" data-prezzo="${esc(p.id)}" value="${prezzoOf(p) || ''}" placeholder="—" aria-label="Prezzo pagato" style="width:72px; background:var(--bg3); border:1px solid var(--border); border-radius:6px; color:var(--text); padding:.3rem .4rem; font-size:.8rem;">` : '—'}</td>
           <td>
             ${p.teamId ? `<button class="btn btn-red" style="font-size:.7rem;padding:.25rem .5rem;width:auto;" onclick="window.releasePlayer('${p.id}')">Svincola</button>` : '—'}
           </td>
@@ -121,21 +158,52 @@ export const MercatoSection = {
     // Salva la squadra scelta nello stato locale
     this.selectedTeamId = tId;
 
-    const targetPlayer = this.rawPlayers.find(p => !p.teamId && playerInputValue.startsWith(p.name));
+    // il nome più lungo che corrisponde (es. "Rossi" e "Rossi Jr": senza questo si prenderebbe il primo)
+    const targetPlayer = this.rawPlayers
+      .filter(p => !p.teamId && p.name && playerInputValue.startsWith(p.name))
+      .sort((a, b) => b.name.length - a.name.length)[0];
 
     if (!targetPlayer) {
       return window.toast("Giocatore non trovato o non più svincolato. Selezionalo dalla lista.", "err");
     }
+
+    // prezzo pagato e controlli delle Regole della lega (posto nel ruolo, crediti)
+    const priceEl = document.getElementById('mPrice');
+    const prezzo = Math.max(0, parseInt(priceEl?.value, 10) || 0);
+    const check = verificaAcquisto(targetPlayer, tId, prezzo, this.rawPlayers, this.regole);
+    if (!check.ok) return window.toast(check.error, "err");
+    if (!prezzo && !confirm(`Assegnare ${targetPlayer.name} senza prezzo (0 crediti)?`)) return;
     
     try {
-      await update(ref(this.db, 'players/' + targetPlayer.id), { teamId: tId });
+      await update(ref(this.db, 'players/' + targetPlayer.id), { teamId: tId, prezzo: prezzo || null });
       
-      // Resetta solo il campo del giocatore
+      // Resetta il giocatore e il prezzo
       document.getElementById('mPlayerSearch').value = "";
+      if (priceEl) priceEl.value = "";
       
       window.toast("Giocatore assegnato con successo!", "ok");
     } catch (err) { 
       window.toast("Errore durante l'assegnazione", "err"); 
+    }
+  },
+
+  /** Modifica del prezzo pagato di un giocatore già in rosa (tabella). */
+  async setPrice(playerId, value) {
+    const p = this.rawPlayers.find(x => sameId(x.id, playerId));
+    if (!p) return;
+    const prezzo = Math.max(0, parseInt(value, 10) || 0);
+    const old = prezzoOf(p);
+    if (prezzo === old) return;
+    const restanti = creditiSquadra(p.loan?.fromTeamId || p.teamId, this.rawPlayers, this.regole).restanti;
+    if (prezzo - old > restanti && !confirm(`Con questo prezzo la squadra andrebbe sotto zero (${restanti - (prezzo - old)} crediti). Salvare lo stesso?`)) {
+      this._renderTable(this.rawPlayers, this.rawTeams);
+      return;
+    }
+    try {
+      await update(ref(this.db, 'players/' + p.id), { prezzo: prezzo || null });
+      window.toast(`Prezzo di ${p.name}: ${prezzo} crediti`, "ok");
+    } catch (err) {
+      window.toast("Errore nel salvataggio del prezzo", "err");
     }
   },
 
@@ -144,7 +212,8 @@ export const MercatoSection = {
     if (!confirm("Sei sicuro di voler svincolare questo giocatore?")) return;
 
     try {
-      await update(ref(this.db, 'players/' + playerId), { teamId: "" });
+      // svincolo: il prezzo si azzera e i crediti tornano alla squadra
+      await update(ref(this.db, 'players/' + playerId), { teamId: "", prezzo: null });
       window.toast("Giocatore svincolato con successo!", "ok");
     } catch (err) { 
       window.toast("Errore durante lo svincolo", "err"); 

@@ -63,6 +63,17 @@ In alto resta sempre ferma l'**anteprima 3D**, con sotto *Annulla modifiche*, *S
 | Versione della cache (aggiornamenti) | `sw.js`, riga `CACHE_NAME` |
 | Bug noti e idee | [bug-e-idee.md](bug-e-idee.md) |
 
+## Crediti e regole della lega
+- **Area Patron → Regole lega**: crediti iniziali di ogni squadra (1000), quanti giocatori per ruolo in **rosa**
+  (3 P, 8 D, 8 C, 6 A) e in **panchina** (2 P, 3 D, 3 C, 3 A). Sotto c'è il riepilogo dei crediti di tutte le squadre.
+  Avvisa se la rosa è troppo corta per schierare titolari + panchina.
+- **Area Patron → Mercato**: quando assegni uno svincolato scrivi il **prezzo pagato**. Non si può superare il limite
+  del ruolo né spendere più dei crediti rimasti. Nella tabella sotto puoi correggere il prezzo dei giocatori già in rosa
+  (utile per inserire l'asta già fatta). Svincolando un giocatore i suoi crediti tornano alla squadra.
+- Nell'app: crediti in **Home** (sotto il nome della squadra), nella **scheda della squadra** e in **Mercato → Rosa**
+  (con il prezzo di ogni giocatore). Negli scambi il prezzo passa con il giocatore: uno scambio che porterebbe una
+  squadra sotto zero non si può fare. Un giocatore in prestito conta per il proprietario.
+
 ## Aggiornare e caricamento
 - **Tira giù** la pagina col dito (quando sei già in cima): compare un cerchietto con la freccia; lascia quando è
   colorato e l'app riprende gli ultimi dati e controlla se c'è una nuova versione. Senza rete ti avvisa che stai vedendo
