@@ -12,6 +12,7 @@ nuova chat senza dover rileggere tutto il codice).
 | [kit3d.md](kit3d.md) | Claude | Maglie 3D: modelli, colletti, bordini, lezioni imparate. **Da leggere prima di toccare la maglia.** |
 | [bug-e-idee.md](bug-e-idee.md) | entrambi | Bug trovati e corretti, problemi noti ancora aperti, funzioni che mancano (idee da fare). |
 | [app-moderna.md](app-moderna.md) | entrambi | Confronto con le app moderne: cosa c'è già, cosa manca, in che ordine farlo. |
+| [iphone.md](iphone.md) | Claude (e te) | iPhone con Safari e Chrome: installazione, aggiornamenti automatici, 3D e memoria, colori. |
 | [test.md](test.md) | Claude | Come provare tutta l'app dal computer con un Firebase finto (`tools/app-test/`) e cosa controllare a ogni giro. |
 
 ## Come usarli in una nuova chat con Claude

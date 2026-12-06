@@ -9708,6 +9708,12 @@ class Stage {
     // risoluzione piena da fermi; mentre si gira o si fa zoom una più bassa (molto più fluido sui telefoni), poi si ripristina
     this.fullRatio = interactive ? Math.min(window.devicePixelRatio || 1, 2) : 1;
     this.renderer.setPixelRatio(this.fullRatio);
+    // iPhone: iOS può togliere il contesto WebGL (app in secondo piano, poca memoria). three.js lo ricrea quando torna;
+    // qui si ridisegna, altrimenti l'anteprima resta vuota finché non la si tocca.
+    canvas.addEventListener('webglcontextrestored', () => {
+      this.renderer.shadowMap.needsUpdate = true;
+      requestAnimationFrame(() => { try { this.render(); } catch (e) {} });
+    });
     this.renderer.setSize(width, height, false);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -10403,6 +10409,8 @@ function cropToContent(src) {
 }
 
 let shot = null; // palcoscenico unico per le foto (un solo contesto WebGL)
+// contesto WebGL delle foto tolto da iOS: il palcoscenico va ricreato (altrimenti tutte le foto escono vuote)
+const shotLost = () => { try { return !!shot && shot.renderer.getContext().isContextLost(); } catch (e) { return true; } };
 let queue = Promise.resolve();
 
 /** Foto PNG dello stadio (data URL, sfondo trasparente, ritagliata). opts: { width (default 800), view, logo (indirizzo del logo), screenLogos } */
@@ -10410,6 +10418,7 @@ export function renderStadiumImage(st, opts = {}) {
   const width = Math.round(opts.width || 800), height = Math.round(width * 0.6);
   const job = queue.then(async () => {
     const L = await loadLib();
+    if (shot && shotLost()) { try { shot.dispose(); } catch (e) {} shot = null; }
     if (!shot) shot = new Stage(L, document.createElement('canvas'), { width, height });
     shot.resize(width, height);
     shot.setNight(false);
@@ -10423,6 +10432,7 @@ export function renderStadiumImage(st, opts = {}) {
     shot.setStadium(n, needsLogo(n) ? await stadiumLogo(opts.logo) : null, n.entrance !== 'none' || n.roof === 'wave' ? await entranceImageCanvas(n.entranceImage) : null, await cubeImageOf(n));
     shot.setView(opts.view || 'aerial');
     shot.render();
+    if (shotLost()) throw new Error('contesto WebGL perso');
     return cropToContent(shot.renderer.domElement);
   }).catch(e => { console.error('Stadio 3D:', e); return ''; });
   queue = job;
