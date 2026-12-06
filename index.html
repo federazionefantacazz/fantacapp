@@ -835,7 +835,7 @@ watch('teams', snap => {
   window.STATE.teams = Object.values(raw).sort((a,b) => b.pts - a.pts);
 
   if (window.STATE.user) {
-    const foundCurrentTeam = window.STATE.teams.find(t => t.id === window.STATE.user.id);
+    const foundCurrentTeam = window.STATE.teams.find(t => sameId(t.id, window.STATE.user.id));
     if (foundCurrentTeam) {
       window.STATE.user = foundCurrentTeam;
     }
@@ -1434,7 +1434,7 @@ function populateLoginDropdown() {
 
   const savedUserId = localStorage.getItem('fantaUser');
   if (savedUserId && window.STATE.teams.length > 0) {
-    const loggedInUser = window.STATE.teams.find(t => t.id === savedUserId);
+    const loggedInUser = window.STATE.teams.find(t => sameId(t.id, savedUserId));
     if (loggedInUser) {
       window.STATE.user = loggedInUser;
       bootApp();
@@ -1471,7 +1471,7 @@ window.doTeamSelection = function() {
     window.showToast('Seleziona una squadra valida!', 'err');
     return;
   }
-  const found = window.STATE.teams.find(t => t.id === id);
+  const found = window.STATE.teams.find(t => sameId(t.id, id));
   if(found) {
     const currentUser = auth.currentUser;
     if (currentUser) {

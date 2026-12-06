@@ -1,4 +1,5 @@
 import { ref, set, remove } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+import { esc } from '../utils.js';
 
 let database = null;
 
@@ -102,7 +103,7 @@ export const PalmaresSection = {
     // Popola select squadre
     if (teamsList.length > 0) {
       teamSelect.innerHTML = '<option value="">-- Seleziona Squadra --</option>' +
-        teamsList.map(t => `<option value="${t.id}" data-img="${t.logo || 'icons/icon-192.png'}" data-label="${t.name || t.id}" data-sub="${t.id}" ${t.owners && window.PATRON_UID && t.owners[window.PATRON_UID] ? 'data-mine' : ''}>${t.name || t.id} (${t.id})</option>`).join('');
+        teamsList.map(t => `<option value="${t.id}" data-img="${t.logo || 'icons/icon-192.png'}" data-label="${esc(t.name || t.id)}" data-sub="${t.id}" ${t.owners && window.PATRON_UID && t.owners[window.PATRON_UID] ? 'data-mine' : ''}>${t.name || t.id} (${t.id})</option>`).join('');
     } else {
       teamSelect.innerHTML = '<option value="">-- Nessuna squadra trovata --</option>';
     }
@@ -110,7 +111,7 @@ export const PalmaresSection = {
     // Popola select competizioni
     if (compArray.length > 0) {
       compSelect.innerHTML = '<option value="">-- Seleziona Competizione --</option>' +
-        compArray.map(c => `<option value="${c.id}">${c.name || c.id} (${c.type || 'campionato'})</option>`).join('');
+        compArray.map(c => `<option value="${esc(c.id)}">${esc(c.name || c.id)} (${c.type || 'campionato'})</option>`).join('');
     } else {
       compSelect.innerHTML = '<option value="">-- Nessuna competizione trovata --</option>';
     }

@@ -1,4 +1,5 @@
 import { ref, update } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+import { esc } from '../utils.js';
 
 export const MercatoSection = {
   db: null,
@@ -70,12 +71,12 @@ export const MercatoSection = {
     // 1. Popola la lista di ricerca dei soli calciatori svincolati
     const svincolati = PLAYERS.filter(p => !p.teamId && p.name).sort((a, b) => a.name.localeCompare(b.name));
     dlPlayers.innerHTML = svincolati.map(p =>
-      `<option value="${p.name} (${p.role} - ${p.club || 'Svincolato'})"></option>`
+      `<option value="${esc(p.name)} (${esc(p.role)} - ${esc(p.club || 'Svincolato')})"></option>`
     ).join('');
 
     // 2. Popola il select delle fanta-squadre
     tSelect.innerHTML = TEAMS.map(t =>
-      `<option value="${t.id}" data-img="${t.logo || 'icons/icon-192.png'}" ${t.owners && window.PATRON_UID && t.owners[window.PATRON_UID] ? 'data-mine' : ''}>${t.name}</option>`
+      `<option value="${t.id}" data-img="${t.logo || 'icons/icon-192.png'}" ${t.owners && window.PATRON_UID && t.owners[window.PATRON_UID] ? 'data-mine' : ''}>${esc(t.name)}</option>`
     ).join('');
 
     // 3. Ripristina l'ultima squadra selezionata se ancora presente tra i team
@@ -92,13 +93,13 @@ export const MercatoSection = {
     tbody.innerHTML = sorted.map(p => {
       const fantaTeam = TEAMS.find(t => t.id === p.teamId);
       const teamBadge = fantaTeam
-        ? `<span class="badge badge-blue"><i class="ri-shield-line"></i> ${fantaTeam.name}</span>`
+        ? `<span class="badge badge-blue"><i class="ri-shield-line"></i> ${esc(fantaTeam.name)}</span>`
         : `<span class="badge badge-gray"><i class="ri-close-circle-line"></i> Svincolato</span>`;
       return `
         <tr>
-          <td><strong>${p.name}</strong></td>
+          <td><strong>${esc(p.name)}</strong></td>
           <td><span class="badge ${p.role === 'P' ? 'badge-gray' : p.role === 'D' ? 'badge-blue' : p.role === 'C' ? 'badge-green' : 'badge-red'}">${p.role}</span></td>
-          <td>${p.club || 'Svincolato'}</td>
+          <td>${esc(p.club || 'Svincolato')}</td>
           <td>${teamBadge}</td>
           <td>
             ${p.teamId ? `<button class="btn btn-red" style="font-size:.7rem;padding:.25rem .5rem;width:auto;" onclick="window.releasePlayer('${p.id}')">Svincola</button>` : '—'}

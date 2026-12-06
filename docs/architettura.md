@@ -80,14 +80,16 @@ Guida per Claude (e per chi vuole capire come è fatta l'app). Le regole di lavo
 ### Strumenti — `tools/`
 `tools/kit3d/`: script Python/Node per i colletti delle maglie e i **render di prova** (`render/render.sh`), vedi
 [tools/kit3d/README.md](../tools/kit3d/README.md).
+`tools/app-test/`: **giro di prova di tutta l'app** con Firebase finto e dati inventati, vedi [test.md](test.md).
 
 ## 3. Dati su Firebase (nodi principali)
 | Nodo | Contenuto |
 |---|---|
 | `teams/{id}` | Squadra: nome, logo, rosa, `kit` e `kit2` (prima e seconda maglia), `captainBand`, `stadium`, staff... |
-| `players/{id}` | Calciatori (nome, ruolo, squadra reale, quotazioni...). |
-| `competitions/{id}` | Competizioni: `matches`, `status`, tema (`themeId`), sfondo, regole del formato. |
+| `players/{id}` | Calciatori: `name`, `role` (P/D/C/A), `club`, `value` (quotazione), `teamId` (vuoto = svincolato), foto. La media voto **non** è salvata: si calcola dai voti (`PlayerStatsService.buildStats`). |
+| `competitions/{id}` | Competizioni: `type` (`campionato`, `misto`, `diretta`), `matches/gwN/couples/mK` (`homeId`, `awayId`, `finished`, `goalHome`/`goalAway`, `punteggioFinaleHome`/`Away`) e `matches/gwN/lineups/{teamId}`, `associazioniGwReali` (`{ "7": "gw2" }` = giornata 7 di Serie A → gw2), `classifica`, tema (`themeId`), sfondo. |
 | `status/live`, `status/currentRealGW`, `status/regole` | Diretta attiva, giornata reale corrente, bonus/malus della lega. |
+| `votes/gwN/{idCalciatore}` | Voti della giornata N di Serie A (`voto`, gol, assist, cartellini...). |
 | `trades/{id}` | Scambi e prestiti del mercato. |
 | `trophies` | Trofei (palmarès). |
 | `themes/{id}` | Temi grafici creati dal Patron. |

@@ -1,5 +1,6 @@
 import { ref, set, update, remove } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
 import { uploadImageToImgBB } from "../services/integrationImgBB.js";
+import { esc } from '../utils.js';
 
 let database = null;
 
@@ -95,8 +96,8 @@ export const TrofeiSection = {
       return `
       <tr>
         <td style="width:60px; text-align:center; vertical-align:middle;">${imageHtml}</td>
-        <td style="vertical-align:middle;"><strong>${t.name}</strong></td>
-        <td style="vertical-align:middle; color:var(--text2);font-family:var(--font-sub,inherit); font-size:.85rem;">${t.desc || '—'}</td>
+        <td style="vertical-align:middle;"><strong>${esc(t.name)}</strong></td>
+        <td style="vertical-align:middle; color:var(--text2);font-family:var(--font-sub,inherit); font-size:.85rem;">${esc(t.desc || '—')}</td>
         <td style="vertical-align:middle; text-align:center;">#${ordHome}</td>
         <td style="vertical-align:middle; text-align:center;">${scaleVal}%</td>
         <td style="vertical-align:middle;">

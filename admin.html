@@ -268,6 +268,7 @@ import { db, auth, ref, onValue, set, update, onAuthStateChanged, signInWithEmai
 import { get } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
 import { MercatoService } from './js/services/mercatoService.js';
 import { isPatron } from './js/services/roleService.js';
+import { esc } from './js/utils.js';
 import { ensurePatronFlag } from './js/services/accountService.js';
 import { AccountRequestsSection } from './js/admin/accounts.js';
   
@@ -543,7 +544,7 @@ function renderThemePicker() {
   if (sig !== themePickerSig) {
     themePickerSig = sig;
     select.innerHTML = competitions.length
-      ? competitions.map(c => `<option value="${c.id}">${c.name || c.id}</option>`).join('')
+      ? competitions.map(c => `<option value="${esc(c.id)}">${esc(c.name || c.id)}</option>`).join('')
       : '<option value="">Nessuna competizione</option>';
   }
   if (window.CURRENT_COMPETITION && select.value !== window.CURRENT_COMPETITION) {

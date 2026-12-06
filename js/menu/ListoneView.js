@@ -201,8 +201,8 @@ function createView({ mode, title, emptyMsg }) {
       const na = va === null || va === undefined || va === '', nb = vb === null || vb === undefined || vb === '';
       if (na !== nb) return na ? 1 : -1;               // vuoti sempre in fondo
       let c = 0;
-      if (!na) c = typeof va === 'string' ? va.localeCompare(vb, 'it') : va - vb;
-      if (c === 0 && sort.key !== 'name') c = String(a.p.name).localeCompare(String(b.p.name), 'it');
+      if (!na) c = typeof va === 'string' ? va.localeCompare(vb, 'it', { numeric: true }) : va - vb;
+      if (c === 0 && sort.key !== 'name') c = String(a.p.name).localeCompare(String(b.p.name), 'it', { numeric: true });
       return c * st.sortDir;
     });
     return { rows, ctx };

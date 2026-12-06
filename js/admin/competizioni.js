@@ -1,5 +1,6 @@
 import { ref, update, remove } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
 import { uploadImageToImgBB } from "../services/integrationImgBB.js"; 
+import { esc } from '../utils.js';
 
 let database = null;
 
@@ -104,7 +105,7 @@ export const CompetizioniSection = {
       return `
         <label style="display:flex; align-items:center; gap: 8px; margin-bottom: 5px; cursor: pointer; font-size: 0.85rem;">
           <input type="checkbox" name="teamSelect" value="${teamId}" ${isChecked}>
-          ${t.name || teamId}
+          ${esc(t.name || teamId)}
         </label>
       `;
     }).join('');
@@ -117,7 +118,7 @@ export const CompetizioniSection = {
     let options = `<option value="">-- Nessun Trofeo Selezionato --</option>`;
     trophies.forEach(tr => {
       const isSelected = String(tr.id) === String(selectedTrophyId) ? 'selected' : '';
-      options += `<option value="${tr.id}" ${isSelected}>${tr.name}</option>`;
+      options += `<option value="${tr.id}" ${isSelected}>${esc(tr.name)}</option>`;
     });
 
     select.innerHTML = options;
@@ -155,7 +156,7 @@ export const CompetizioniSection = {
       // Troviamo l'immagine del trofeo associato
       const matchedTrophy = trophies.find(tr => tr.id === trophyId);
       const trophyImgHtml = matchedTrophy && matchedTrophy.image
-        ? `<img src="${matchedTrophy.image}" title="${matchedTrophy.name}" style="width:32px; height:32px; object-fit:contain; border-radius:4px; vertical-align:middle;">`
+        ? `<img src="${matchedTrophy.image}" title="${esc(matchedTrophy.name)}" style="width:32px; height:32px; object-fit:contain; border-radius:4px; vertical-align:middle;">`
         : `<i class="ri-trophy-line" style="font-size:1.2rem;color:var(--text3);font-family:var(--font-text3,inherit);" title="Nessun trofeo"></i>`;
 
       let teamsArray = [];
@@ -174,7 +175,7 @@ export const CompetizioniSection = {
           <td style="width:50px; text-align:center; vertical-align:middle;">${logoHtml}</td>
           <td style="width:50px; text-align:center; vertical-align:middle;">${trophyImgHtml}</td>
           <td style="font-family: 'DM Mono', monospace; font-size: .8rem; color: var(--accent2); vertical-align:middle;">${c.id}</td>
-          <td style="font-weight: 500; vertical-align:middle;">${c.name}</td>
+          <td style="font-weight: 500; vertical-align:middle;">${esc(c.name)}</td>
           <td style="text-transform: capitalize; font-size: .8rem; vertical-align:middle;">${c.type}</td>
           <td style="vertical-align:middle;">
             <div style="display: flex; align-items: center; gap: .5rem;">

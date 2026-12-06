@@ -2,6 +2,7 @@ import { BackNav } from './services/backNav.js';
 import { mountKitShowcase } from './components/Kit3D.js';
 import { getWonTrophies } from './services/palmaresService.js';
 import { esc, sameId } from './utils.js';
+import { PlayerStatsService } from './services/playerStatsService.js';
 import { getStaff, leadersOf, titleOf } from './services/staffService.js';
 
 /* Nome della squadra nella testata: mai tagliato. Si rimpicciolisce (da 26px a 16px) per stare
@@ -151,6 +152,11 @@ export const TeamsPage = {
       return;
     }
 
+    // quotazione (players/{id}.value) e media voto calcolata dai voti, come nel Listone
+    const stats = PlayerStatsService.buildStats(STATE);
+    const qt = (p) => Number(p.value) || 0;
+    const mvOf = (p) => { const s = stats.get(String(p.id)); return s && s.mv != null ? Number(s.mv).toFixed(1) : '–'; };
+
     const roles = {'P':[], 'D':[], 'C':[], 'A':[]};
     roster.forEach(p => { if(roles[p.role]) roles[p.role].push(p); });
 
@@ -160,7 +166,7 @@ export const TeamsPage = {
     Object.keys(roles).forEach(rk => {
       if(roles[rk].length === 0) return;
       html += `<div class="label" style="margin: 1rem 0 .4rem;">${names[rk]} (${roles[rk].length})</div>`;
-      html += roles[rk].sort((a,b)=>(b.price||0)-(a.price||0)).map(p => {
+      html += roles[rk].sort((a,b)=>qt(b)-qt(a)).map(p => {
         const photoUrl = p.photoPersonal || p.photoStandard || '';
         const imgHtml = photoUrl
           ? `<img src="${esc(photoUrl)}" alt="${esc(p.name)}" loading="lazy" decoding="async" style="width:28px; height:28px; object-fit:contain; border-radius:4px; flex-shrink:0;">`
@@ -175,8 +181,8 @@ export const TeamsPage = {
               <div class="pm">${esc(p.club || '')}</div>
             </div>
             <div class="pr" style="text-align:right; flex-shrink:0;">
-              <div class="price">${Number(p.price) || 0}M</div>
-              <div class="pavg">Mv ${(Number(p.avg) || 6).toFixed(1)}</div>
+              <div class="price">${qt(p)}</div>
+              <div class="pavg">Mv ${mvOf(p)}</div>
             </div>
           </div>
         `;

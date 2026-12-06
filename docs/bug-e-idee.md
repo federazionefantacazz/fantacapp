@@ -2,6 +2,17 @@
 
 Elenco aggiornato a ogni giro di controllo. Quando si corregge qualcosa, spostarlo in "Corretti" con la data.
 
+## Corretti (dicembre 2026, giro completo con Firebase finto)
+| Dove | Problema | Correzione |
+|---|---|---|
+| Squadre → rosa | Accanto a ogni calciatore c'era sempre **"0M"** e **"Mv 6.0"**: si leggevano i campi `price` e `avg`, che i calciatori non hanno. | Si usano la quotazione (`value`) e la media voto calcolata dai voti (`PlayerStatsService.buildStats`), come nel Listone; ordine per quotazione. |
+| Home / card dei risultati | Una partita finita senza `goalHome`/`goalAway` mostrava **"undefined:undefined"** e i nomi delle squadre schiacciati in verticale. | `MatchCardResult`: si usano `goalHome`, poi `homeScore` del calendario, altrimenti "-". |
+| Area Patron | Nomi delle squadre, motti, staff, trofei, competizioni e calciatori finivano nell'HTML **senza protezione**: un utente poteva scrivere codice nel nome della sua squadra e farlo eseguire nella pagina del Patron. | `esc()` in squadre, classifica, competizioni, mercato, palmarès, trofei, voti, giocatori e nel menu delle competizioni di `admin.html`. |
+| Area Patron → nuova squadra | Due squadre con lo stesso nome (o nomi che diventano lo stesso ID, es. "Inter Nos" e "Inter nos!") → la seconda **sovrascriveva** la prima. | Se l'ID esiste già si aggiunge `-2`, `-3`... |
+| Formazione | Nome della competizione e motivi del blocco inseriti nell'HTML senza `esc`. | Aggiunto `esc`. |
+| index.html | Squadra dell'utente cercata con `===` tra ID: con ID numerici salvati come testo (o viceversa) la squadra non si trovava. | `sameId` in tutti e tre i punti. |
+| Listone / Svincolati | Ordine dei nomi "alfabetico puro": "Svincolato 12" prima di "Svincolato 4". | Ordine naturale (`localeCompare` con `numeric`). |
+
 ## Corretti (novembre 2026)
 | Dove | Problema | Correzione |
 |---|---|---|
@@ -34,6 +45,8 @@ Elenco aggiornato a ogni giro di controllo. Quando si corregge qualcosa, spostar
   innocuo, si può pulire con calma.
 
 ## Idee: funzioni che un'app così di solito ha
+Elenco completo e aggiornato in [app-moderna.md](app-moderna.md).
+
 In ordine di utilità (secondo me):
 1. **Scadenza della formazione con conto alla rovescia** e notifica push automatica ("mancano 2 ore e non hai
    schierato la formazione"). Oggi la formazione si blocca solo quando parte il live.
