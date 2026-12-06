@@ -3,6 +3,8 @@ import { MercatoService, ROLES, LOAN_MIN, LOAN_MAX } from './services/mercatoSer
 import { tradeNotificationUpdates } from './services/notificationService.js';
 import { esc, sid } from './utils.js';
 import { leadersLine } from './services/staffService.js';
+import { creditiSquadraHTML } from './components/CreditiSquadra.js';
+import { ownedPlayers, prezzoOf } from './services/regoleLega.js';
 
 const ROLE_NAME = { P: 'Portieri', D: 'Difensori', C: 'Centrocampisti', A: 'Attaccanti' };
 
@@ -73,15 +75,7 @@ export const MercatoPage = {
 
         <div id="mk-trattative" class="market-subpage" style="display:none"></div>
 
-        <div id="mk-gestione" class="market-subpage" style="display: none;">
-          <div class="card" style="text-align: center; padding: 2.5rem 1.5rem; border: 1px dashed var(--accent3);">
-            <div style="font-size: 2.5rem; margin-bottom: .8rem; color: var(--accent3);"><i class="ri-lock-line"></i></div>
-            <div class="label" style="color: var(--accent3); font-size: .9rem; margin-bottom: .5rem;">Sessione Chiusa</div>
-            <p style="font-size: .8rem; color: var(--text2); font-family: var(--font-sub, inherit); line-height: 1.4;">
-              Acquisti e svincoli dal mercato degli svincolati sono momentaneamente disattivati dall'amministratore della lega.
-            </p>
-          </div>
-        </div>
+        <div id="mk-gestione" class="market-subpage" style="display: none;"></div>
       </div>
     `;
   },
@@ -135,8 +129,9 @@ export const MercatoPage = {
     const parts = [this.ui.tab, this.ui.dest, this._gw(), (this.STATE.teams || []).length];
     this._myTrades().forEach(t => parts.push(`${t.id}:${t.status}`));
     (this.STATE.players || []).forEach(p => {
-      if (p && (sid(p.teamId) === me || sid(p.teamId) === sid(this.ui.dest) || p.loan)) parts.push(`${p.id}:${p.teamId}:${p.loan ? 1 : 0}`);
+      if (p && (sid(p.teamId) === me || sid(p.teamId) === sid(this.ui.dest) || p.loan)) parts.push(`${p.id}:${p.teamId}:${p.loan ? 1 : 0}:${p.prezzo || 0}`);
     });
+    parts.push(JSON.stringify(this.STATE.regoleLega || {}));
     return parts.join('|');
   },
 
@@ -157,6 +152,7 @@ export const MercatoPage = {
     this._updateTipoButtons();
     if (this.ui.tab === 'nuova') this._renderBuilder();
     if (this.ui.tab === 'trattative') this._renderTrattative();
+    if (this.ui.tab === 'gestione') this._renderRosa();
     const pendingIn = this._myTrades().filter(t => t.status === 'pending' && sid(t.toTeamId) === this._me()).length;
     const dot = document.getElementById('mk-dot');
     if (dot) { dot.style.display = pendingIn ? 'flex' : 'none'; dot.textContent = pendingIn; }
@@ -227,6 +223,32 @@ export const MercatoPage = {
       </div>`;
   },
 
+  /** Scheda "Rosa": crediti restanti, giocatori per ruolo e prezzo pagato (i giocatori dati in prestito restano qui). */
+  _renderRosa() {
+    const box = document.getElementById('mk-gestione');
+    if (!box) return;
+    const me = this._me();
+    const own = ownedPlayers(me, this.STATE.players);
+    let html = creditiSquadraHTML(me, this.STATE);
+    html += `<div class="mk-roster card card-sm"><div class="mk-rhead"><i class="ri-team-line"></i> La mia rosa</div>`;
+    if (!own.length) html += `<div style="font-size:.8rem;color:var(--text2);font-family:var(--font-sub,inherit);padding:.5rem">Nessun giocatore in rosa.</div>`;
+    ROLES.forEach(r => {
+      const list = own.filter(p => p.role === r).sort((a, b) => prezzoOf(b) - prezzoOf(a) || String(a.name).localeCompare(String(b.name)));
+      if (!list.length) return;
+      html += `<div class="mk-rgroup">${ROLE_NAME[r]}</div>` + list.map(p => {
+        const sub = p.loan && sid(p.teamId) !== me ? `In prestito a ${this._teamName(p.teamId)} fino alla G${p.loan.endGw}` : (p.club || '');
+        return `
+          <div class="mk-prow" data-player-id="${esc(p.id)}">
+            <div class="rbadge r${esc(p.role)}">${esc(p.role)}</div>
+            <div><div class="nm">${esc(p.name)}</div><div class="sub">${esc(sub)}</div></div>
+            <div style="font-family:'DM Mono',monospace;font-weight:700;color:var(--gold,var(--accent));font-size:.85rem;white-space:nowrap">${prezzoOf(p) ? `${prezzoOf(p)} <small style="font-size:.6rem;color:var(--text2)">cr</small>` : '–'}</div>
+          </div>`;
+      }).join('');
+    });
+    html += `</div><div style="font-size:.72rem;color:var(--text3);font-family:var(--font-text3,inherit);text-align:center;margin:.4rem 0 1rem">Acquisti e svincoli li registra il Patron. Negli scambi il prezzo pagato passa con il giocatore.</div>`;
+    box.innerHTML = html;
+  },
+
   _rosterColumn(title, teamId, side) {
     const sel = side === 'give' ? this.ui.give : this.ui.get;
     const roster = this._roster(teamId);
@@ -258,7 +280,7 @@ export const MercatoPage = {
 
     const isLoan = this.ui.tipo === 'prestito';
     const proposta = { tipo: this.ui.tipo, fromTeamId: me, toTeamId: dest, give, get, durata: this.ui.durata };
-    const check = (give.length || get.length) ? MercatoService.valida(proposta, this.STATE.players) : { ok: false, error: 'Seleziona i giocatori da scambiare.' };
+    const check = (give.length || get.length) ? MercatoService.valida(proposta, this.STATE.players, this.STATE.regoleLega) : { ok: false, error: 'Seleziona i giocatori da scambiare.' };
 
     const cg = MercatoService.roleCounts(give, pmap);
     const cr = MercatoService.roleCounts(get, pmap);
@@ -307,7 +329,7 @@ export const MercatoPage = {
   async _send() {
     const me = this._me();
     const proposta = { tipo: this.ui.tipo, fromTeamId: me, toTeamId: this.ui.dest, give: [...this.ui.give], get: [...this.ui.get], durata: this.ui.durata };
-    const check = MercatoService.valida(proposta, this.STATE.players);
+    const check = MercatoService.valida(proposta, this.STATE.players, this.STATE.regoleLega);
     if (!check.ok) return window.showToast(check.error, 'err');
 
     const trade = MercatoService.buildTrade(proposta, this.STATE.players, this._gw());
@@ -358,7 +380,7 @@ export const MercatoPage = {
       if (mine) {
         actions = `<button class="btn btn-red" data-act="withdraw" data-tid="${esc(t.id)}" style="margin-top:.8rem"><i class="ri-arrow-go-back-line"></i> Ritira offerta</button>`;
       } else {
-        const v = MercatoService.valida(t, this.STATE.players);
+        const v = MercatoService.valida(t, this.STATE.players, this.STATE.regoleLega);
         if (!v.ok) warn = `<div style="font-size:.75rem;color:var(--accent3);margin-top:.6rem"><i class="ri-error-warning-line"></i> Non più valida: ${esc(v.error)}</div>`;
         actions = `
           <div style="display:flex;gap:.5rem;margin-top:.8rem">
@@ -459,7 +481,7 @@ export const MercatoPage = {
     const t = this._tradeById(id);
     if (!t || t.status !== 'pending' || sid(t.toTeamId) !== this._me()) return;
 
-    const res = MercatoService.buildAccept(t, this.STATE.players, Object.values(this.STATE.trades || {}), this._gw());
+    const res = MercatoService.buildAccept(t, this.STATE.players, Object.values(this.STATE.trades || {}), this._gw(), this.STATE.regoleLega);
     if (!res.ok) return window.showToast(res.error, 'err');
 
     const msg = t.tipo === 'prestito'

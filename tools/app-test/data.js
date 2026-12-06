@@ -6,7 +6,7 @@ const teams = {}, players = {}, votes = {};
 teamNames.forEach((n, i) => {
   const id = 'team-' + (i + 1);
   teams[id] = { id, name: n, owner: 'Mister ' + (i + 1), motto: 'Forza ' + n, pts: 0, w: 0, d: 0, l: 0, owners: i === 0 ? { u1: true } : {} };
-  roles.forEach((r, j) => { const pid = `p${i}_${j}`; players[pid] = { id: pid, name: `Giocatore ${r}${i}${j} Cognomelungo`, role: r, club: clubs[(i + j) % 10], value: 1 + ((i * 7 + j * 3) % 40), teamId: id }; });
+  roles.forEach((r, j) => { const pid = `p${i}_${j}`; players[pid] = { id: pid, name: `Giocatore ${r}${i}${j} Cognomelungo`, role: r, club: clubs[(i + j) % 10], value: 1 + ((i * 7 + j * 3) % 40), teamId: id, ...(j % 6 ? { prezzo: 5 + ((i * 11 + j * 7) % 60) } : {}) }; });
 });
 for (let k = 0; k < 30; k++) players['sv' + k] = { id: 'sv' + k, name: 'Svincolato ' + k, role: 'PDCA'[k % 4], club: clubs[k % 10], value: 1 + k, teamId: '' };
 const ids = Object.keys(teams);
@@ -28,7 +28,7 @@ window.__MOCKDB = {
   teams, players, votes,
   users: { u1: { role: 'patron', status: 'approved', teamId: 'team-1' } },
   meta: { patronExists: true }, '.info': { connected: true },
-  status: { live: false, currentRealGW: 4, onFire: { weeks: 4, players: 5 } },
+  status: { live: false, currentRealGW: 4, onFire: { weeks: 4, players: 5 }, regoleLega: { crediti: 1000, rosa: { P: 3, D: 8, C: 8, A: 6 }, panchina: { P: 1, D: 4, C: 3, A: 3 } } },
   competitions: { serieA: { name: 'Campionato <i>Test</i>', type: 'campionato', matches, associazioniGwReali: assoc, status: 'active' } },
   trades: { t1: { from: 'team-2', to: 'team-1', status: 'pending', type: 'scambio', give: ['p1_3'], get: ['p0_4'], createdAt: Date.now() - 3600000 } },
   trophies: {}, themes: {}, notifications: {},

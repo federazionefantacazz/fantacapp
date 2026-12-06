@@ -5,6 +5,7 @@ import { Connectivity } from './services/connectivity.js';
 import { kitImageHTML } from './components/Kit3D.js';
 import { captainBandSVG } from './components/CaptainBand.js';
 import { esc, sameId } from './utils.js';
+import { normalizeRegole, ROLES } from './services/regoleLega.js';
 
 export const FormazionePage = {
   renderHTML() {
@@ -42,7 +43,7 @@ export const FormazionePage = {
           <div style="font-size:.7rem; color:var(--text3); font-family:var(--font-text3, inherit); margin-top:.4rem;">Scegli tra i titolari: la fascia si vede sul campo e nel live. La fascia si personalizza in Configurazione squadra.</div>
         </div>
 
-        <div class="label" data-th="f-titleBench" style="margin-bottom: .5rem; color: var(--gold); margin-top: 1.5rem; display: flex; align-items: center; gap: 0.4rem;"><i class="ri-user-shared-line"></i> PANCHINA (2 P | 3 D | 3 C | 3 A)</div>
+        <div class="label" data-th="f-titleBench" style="margin-bottom: .5rem; color: var(--gold); margin-top: 1.5rem; display: flex; align-items: center; gap: 0.4rem;"><i class="ri-user-shared-line"></i> <span id="f-bench-title">PANCHINA (2 P | 3 D | 3 C | 3 A)</span></div>
         <div id="panchina-slots" style="display: flex; flex-direction: column; gap: .4rem; margin-bottom: 1rem;"></div>
 
         <div id="f-kit-pick"></div>
@@ -373,7 +374,10 @@ export const FormazionePage = {
     const rosaSig = STATE.players
       .filter(p => p && sameId(p.teamId || p.team, userId))
       .map(p => `${p.id}:${p.role}`).sort().join(',');
-    const sig = [compId, gwCompetizione, userId, savedLineup?.timestamp || '', rosaSig].join('|');
+    // posti in panchina per ruolo: Regole della lega (status/regoleLega)
+    const pan = normalizeRegole(STATE.regoleLega).panchina;
+    const panSig = ROLES.map(r => r + pan[r]).join('');
+    const sig = [compId, gwCompetizione, userId, savedLineup?.timestamp || '', rosaSig, panSig].join('|');
     const hasSlots = !!document.querySelector('#titolari-field-slots select');
     if (!userChangedModulo && hasSlots && sig === this._slotsSig) {
       this._renderKitPick(STATE);
@@ -420,7 +424,9 @@ export const FormazionePage = {
     }
 
     this.drawFieldTitolari(def, mid, att, miaRosa, savedTitolariIds);
-    const schemaPan = [{role:'P', count:2}, {role:'D', count:3}, {role:'C', count:3}, {role:'A', count:3}];
+    const schemaPan = ROLES.map(role => ({ role, count: pan[role] })).filter(r => r.count > 0);
+    const benchTitle = document.getElementById('f-bench-title');
+    if (benchTitle) benchTitle.textContent = `PANCHINA (${ROLES.map(r => `${pan[r]} ${r}`).join(' | ')})`;
     this.drawSchemaPanchina('panchina-slots', schemaPan, 'pan', miaRosa, savedPanchinaIds);
 
     this.refreshAllDropdowns(miaRosa);

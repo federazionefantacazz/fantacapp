@@ -12,6 +12,7 @@ import { renderStadiumImage } from './components/Stadium3D.js';
 import { getWonTrophies } from './services/palmaresService.js';
 import { esc, sameId, toArray } from './utils.js';
 import { leadersLine } from './services/staffService.js';
+import { creditiSquadra } from './services/regoleLega.js';
 
 const isByeId = (id) => /BYE|RIPOSO/i.test(String(id ?? ''));
 
@@ -109,6 +110,7 @@ export const HomePage = {
               <div class="label" data-th="home-myTeamLabel" style="margin: 0; font-size: 0.68rem;">La mia squadra</div>
               <h3 id="homeTeamName" style="font-family: var(--font-team-name, 'Bebas Neue', sans-serif); font-size: var(--home-team-name-max, 2rem); letter-spacing: 0.5px; text-transform: uppercase; color: var(--team-name, var(--text)); margin: 0; line-height: 1.1; white-space: nowrap; overflow: hidden; overflow-wrap: anywhere;">Caricamento...</h3>
               <p id="homeTeamOwner" style="font-size: 0.75rem; color: var(--team-owner, var(--text2)); font-family: var(--font-team-owner, var(--font-sub, inherit)); margin: 2px 0 0 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">...</p>
+              <p id="homeTeamCredits" data-th="home-credits" style="display: none; font-size: 0.72rem; color: var(--text2); font-family: var(--font-sub, inherit); margin: 3px 0 0 0; white-space: nowrap;"></p>
             </div>
           </div>
 
@@ -221,6 +223,14 @@ export const HomePage = {
     if (myTeam) {
       if (tn) { tn.textContent = myTeam.name || "Senza Nome"; watchTeamName(tn); }
       if (to) to.textContent = leadersLine(myTeam) || 'Presidente: —';
+      // crediti restanti (Regole della lega): js/services/regoleLega.js
+      const cr = document.getElementById('homeTeamCredits');
+      if (cr) {
+        const c = creditiSquadra(myTeam.id, STATE.players, STATE.regoleLega);
+        const fmt = (n) => Number(n).toLocaleString('it-IT');
+        cr.innerHTML = `<i class="ri-coins-line" style="color: var(--gold, var(--accent));"></i> Crediti: <b style="color: ${c.restanti < 0 ? 'var(--accent3, #ff5c5c)' : 'var(--text)'}; font-family: 'DM Mono', monospace;">${fmt(c.restanti)}</b> / ${fmt(c.iniziali)}`;
+        cr.style.display = 'block';
+      }
       
       if (onFireTitle) {
         onFireTitle.textContent = `Giocatori ${myTeam.name || ''} On Fire`;

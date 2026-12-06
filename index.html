@@ -771,6 +771,7 @@ import { Connectivity } from './js/services/connectivity.js';
 import { installSelectSheets } from './js/components/SelectSheet.js';
 import { leadersLine } from './js/services/staffService.js';
 import { skeletonHTML } from './js/components/Skeleton.js';
+import { normalizeRegole } from './js/services/regoleLega.js';
 import { PullToRefresh } from './js/services/pullToRefresh.js';
 
 // tutte le tendine (<select>) diventano la lista dell'app al posto della scelta del sistema
@@ -948,6 +949,13 @@ watch('status/onFire', snap => {
 // REGOLE DI CALCOLO DELLA LEGA (bonus/malus e modificatore difesa, gestite dal Patron)
 watch('status/regole', snap => {
   applicaRegole(snap.val());
+  if (window.STATE.booted) refreshUI();
+});
+
+// REGOLE DELLA LEGA (crediti, giocatori per ruolo in rosa e in panchina): js/services/regoleLega.js
+window.STATE.regoleLega = normalizeRegole(null);
+watch('status/regoleLega', snap => {
+  window.STATE.regoleLega = normalizeRegole(snap.val());
   if (window.STATE.booted) refreshUI();
 });
 

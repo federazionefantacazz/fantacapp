@@ -19,6 +19,7 @@
  */
 import { db, ref, update } from '../firebase-config.js';
 import { sid } from '../utils.js';
+import { creditiSquadra, prezzoOf } from './regoleLega.js';
 
 export const ROLES = ['P', 'D', 'C', 'A'];
 export const LOAN_MIN = 5;
@@ -44,7 +45,8 @@ export const MercatoService = {
   },
 
   /** Valida una proposta/trattativa rispetto allo stato attuale delle rose. */
-  valida({ tipo, fromTeamId, toTeamId, give, get, durata }, players) {
+  /** regole = status/regoleLega (facoltativo): negli scambi il prezzo segue il giocatore, i crediti non vanno sotto zero. */
+  valida({ tipo, fromTeamId, toTeamId, give, get, durata }, players, regole) {
     const pmap = this.playerMap(players);
     if (!fromTeamId || !toTeamId || sid(fromTeamId) === sid(toTeamId)) return { ok: false, error: 'Seleziona una squadra avversaria valida.' };
     if (!give?.length || !get?.length) return { ok: false, error: 'Seleziona almeno un giocatore da cedere e uno da ricevere.' };
@@ -71,6 +73,16 @@ export const MercatoService = {
     if (tipo === 'prestito') {
       const d = Number(durata);
       if (!Number.isInteger(d) || d < LOAN_MIN || d > LOAN_MAX) return { ok: false, error: `La durata del prestito deve essere tra ${LOAN_MIN} e ${LOAN_MAX} giornate.` };
+    }
+
+    // scambio: i crediti pagati passano con i giocatori; nessuna delle due squadre può finire sotto zero
+    if (regole && tipo !== 'prestito') {
+      const sum = (ids) => ids.reduce((s, id) => s + prezzoOf(pmap.get(sid(id))), 0);
+      const delta = sum(get) - sum(give);   // spesa in più per il proponente (in meno per il destinatario)
+      const da = creditiSquadra(fromTeamId, players, regole).restanti - delta;
+      const a = creditiSquadra(toTeamId, players, regole).restanti + delta;
+      if (da < 0) return { ok: false, error: `Crediti insufficienti per il proponente: dopo lo scambio resterebbero ${da}.` };
+      if (a < 0) return { ok: false, error: `Crediti insufficienti per il destinatario: dopo lo scambio resterebbero ${a}.` };
     }
     return { ok: true };
   },
@@ -104,8 +116,8 @@ export const MercatoService = {
    * Aggiornamenti multi-path per l'accettazione di una trattativa.
    * Ritorna { ok, error, updates }.
    */
-  buildAccept(trade, players, allTrades, giornataReale) {
-    const check = this.valida(trade, players);
+  buildAccept(trade, players, allTrades, giornataReale, regole) {
+    const check = this.valida(trade, players, regole);
     if (!check.ok) return { ok: false, error: check.error };
 
     const now = Date.now();

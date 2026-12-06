@@ -5,6 +5,7 @@ Elenco aggiornato a ogni giro di controllo. Quando si corregge qualcosa, spostar
 ## Corretti (dicembre 2026, giro completo con Firebase finto)
 | Dove | Problema | Correzione |
 |---|---|---|
+| Area Patron → Giocatori | Reimportando il listone ogni calciatore veniva **riscritto da capo**: si perdevano squadra (rose svuotate), foto, prestito e prezzo. | Si aggiornano solo i campi presenti nel file (nome, ruolo, club, quotazione...). |
 | Squadre → rosa | Accanto a ogni calciatore c'era sempre **"0M"** e **"Mv 6.0"**: si leggevano i campi `price` e `avg`, che i calciatori non hanno. | Si usano la quotazione (`value`) e la media voto calcolata dai voti (`PlayerStatsService.buildStats`), come nel Listone; ordine per quotazione. |
 | Home / card dei risultati | Una partita finita senza `goalHome`/`goalAway` mostrava **"undefined:undefined"** e i nomi delle squadre schiacciati in verticale. | `MatchCardResult`: si usano `goalHome`, poi `homeScore` del calendario, altrimenti "-". |
 | Area Patron | Nomi delle squadre, motti, staff, trofei, competizioni e calciatori finivano nell'HTML **senza protezione**: un utente poteva scrivere codice nel nome della sua squadra e farlo eseguire nella pagina del Patron. | `esc()` in squadre, classifica, competizioni, mercato, palmarès, trofei, voti, giocatori e nel menu delle competizioni di `admin.html`. |
