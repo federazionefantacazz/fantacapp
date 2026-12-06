@@ -188,6 +188,8 @@ self.addEventListener('install', event => {
 // L'app chiede di passare subito alla nuova versione (già scaricata per intero)
 self.addEventListener('message', event => {
   if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();
+  // versione mostrata in basso a destra nell'app (js/pwaBoot.js)
+  if (event.data && event.data.type === 'GET_VERSION' && event.source) event.source.postMessage({ type: 'sw-version', version: CACHE_NAME });
 });
 
 // Attivazione: rimuove le vecchie versioni della cache

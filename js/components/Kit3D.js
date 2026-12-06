@@ -426,11 +426,6 @@ class Stage {
     this.L = L;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true });
     this.renderer.setPixelRatio(interactive ? Math.min(window.devicePixelRatio || 1, editorPixelRatio()) : 1);
-    // iPhone: iOS può togliere il contesto WebGL (app in secondo piano, poca memoria). three.js lo ricrea quando torna;
-    // qui si ridisegna, altrimenti l'anteprima resta vuota finché non la si tocca.
-    canvas.addEventListener('webglcontextrestored', () => {
-      requestAnimationFrame(() => { try { this.render(); } catch (e) {} });
-    });
     this.renderer.setSize(width, height, false);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1;
@@ -1005,8 +1000,6 @@ export function createKitViewer(container, { zoom = false } = {}) {
 
 /* ------------------------------------------------------------- foto PNG */
 let shot = null; // palcoscenico unico per le foto (un solo contesto WebGL)
-// contesto WebGL delle foto tolto da iOS: il palcoscenico va ricreato (altrimenti tutte le foto escono vuote)
-const shotLost = () => { try { return !!shot && shot.renderer.getContext().isContextLost(); } catch (e) { return true; } };
 let queue = Promise.resolve();
 const shotCache = new Map();
 
@@ -1022,7 +1015,6 @@ export function renderKitImage(kit, opts = {}) {
   const job = queue.then(async () => {
     if (opts.isWanted && !opts.isWanted()) { shotCache.delete(key); return ''; }
     const [L, model] = await Promise.all([loadLib(), loadModel()]);
-    if (shot && shotLost()) { try { shot.dispose(); } catch (e) {} shot = null; }
     if (!shot) shot = new Stage(L, model, document.createElement('canvas'), { width, height });
     shot.resize(width, height);
     const k = normalizeKit(kit);
@@ -1034,7 +1026,6 @@ export function renderKitImage(kit, opts = {}) {
     shot.applyKit(k, tex);
     shot.setView(typeof opts.view === 'number' ? opts.view : opts.view === 'back' ? 180 : 0);
     shot.render();
-    if (shotLost()) throw new Error('contesto WebGL perso'); // foto vuota: non va in cache, si riprova
     return shot.renderer.domElement.toDataURL('image/png');
   }).catch(e => { console.error('Divisa 3D:', e); shotCache.delete(key); return ''; });
   queue = job;
@@ -1051,13 +1042,11 @@ const BAND_PHOTO = { yaw: 0, d: .27 }; // inquadratura della foto della fascia
 export function renderBandImage(ab, { width = 360, height = 240 } = {}) {
   const job = queue.then(async () => {
     const [L, model] = await Promise.all([loadLib(), loadModel()]);
-    if (shot && shotLost()) { try { shot.dispose(); } catch (e) {} shot = null; }
     if (!shot) shot = new Stage(L, model, document.createElement('canvas'), { width, height });
     shot.resize(width, height);
     shot.setArmband(ab);
     shot.focus(BAND_PHOTO, 0);
     shot.render();
-    if (shotLost()) throw new Error('contesto WebGL perso');
     const url = shot.renderer.domElement.toDataURL('image/png');
     shot.setArmband(null);
     shot.setView(0);

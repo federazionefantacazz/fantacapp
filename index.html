@@ -249,11 +249,31 @@ body {
   top: 0;
   left: 0;
   font-family: var(--font-text);
-  background: var(--bg);
+  /* Fondo scuro come le barre (--chrome-bg, calcolato da themeService): Safari su iPhone colora la sua barra in
+     alto e la fascia in basso con questo colore. Il colore e l'immagine del tema stanno in #bg-layer. */
+  background: var(--chrome-bg, #121519);
   color: var(--text);
   -webkit-user-select: none;
   user-select: none;
   transition: background 0.3s ease-in-out, background-color 0.3s ease-in-out; 
+}
+
+html { background: var(--chrome-bg, #121519); }
+
+/* Sfondo del tema (colore + immagine della competizione) dentro #app, dietro a tutto il contenuto.
+   Non "fixed" con translateZ nel body: su iPhone (WebKit) quel livello non si vedeva. */
+#bg-layer {
+  position: absolute;
+  top: 0; right: 0; bottom: 0; left: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-color: var(--bg);
+  background-repeat: no-repeat;
+  background-position: center bottom;
+  background-size: cover;
+}
+@media (min-aspect-ratio: 3/5) {
+  #bg-layer { background-size: auto 100%; }
 }
 
 #app {
@@ -615,6 +635,7 @@ html:not(.booted) #offline-banner{top:calc(env(safe-area-inset-top, 0px) + .75re
 </script>
 
 <div id="app">
+  <div id="bg-layer" aria-hidden="true"></div>
   <!-- HEADER: SELETTORE A SINISTRA, MENU A DESTRA -->
   <div id="app-header" style="display:none;">
     <div class="header-left">
