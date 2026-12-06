@@ -333,6 +333,11 @@ body {
 #page-login .pw-toggle{color:var(--input-text, var(--text2))}
 .link-toggle{color:var(--accent2);font-size:.85rem;text-decoration:none;display:inline-block;margin-top:.6rem;cursor:pointer;background:none;border:none;font-family:inherit;padding:.6rem .4rem}
 
+/* iPhone con iOS più vecchio di 16.2: color-mix non esiste e le barre resterebbero trasparenti */
+@supports not (color: color-mix(in srgb, red 50%, blue)) {
+  :root { --nav-bg: #13171c; --drawer-bg: #161a20; }
+}
+
 /* ==================== STATUS BAR (iPhone) ====================
    Fascia sotto l'ora/batteria (safe area in alto): stesso colore della barra in basso.
    Il tema imposta --nav-bg sia su #nav sia su #status-bar. */
@@ -1690,7 +1695,8 @@ async function refreshAll() {
   const compId = window.STATE.currentCompetition;
   const paths = ['status', 'trades', ...(compId ? [`competitions/${compId}/matches`] : [])];
   try {
-    if ('serviceWorker' in navigator) navigator.serviceWorker.getRegistration().then(r => r && r.update()).catch(() => {});
+    // nuova versione dell'app: se è pronta e non si sta modificando nulla si ricarica (js/pwaBoot.js)
+    if (window.pwaCheckUpdate && await window.pwaCheckUpdate()) return;
     await OfflineStore.withTimeout(Promise.all(paths.map(p => get(ref(db, p)))), 8000);
     refreshUI();
     window.showToast('Aggiornato', 'ok');
@@ -1698,6 +1704,14 @@ async function refreshAll() {
     window.showToast('Aggiornamento non riuscito, riprova', 'err');
   }
 }
+
+// Aggiornamento automatico dell'app (js/pwaBoot.js): si ricarica da solo solo se l'utente non sta facendo nulla
+// (nessun menu, editor o finestra aperta, non in Formazione dove ci possono essere scelte non salvate, nessun campo attivo)
+window.canAutoUpdate = function() {
+  const busy = BackNav.layers().some(id => id !== 'tab');
+  const typing = document.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
+  return !busy && !typing && window.STATE.currentPage !== 'formazione';
+};
 
 // btn = pulsante della barra in basso da evidenziare; se manca si trova da solo (il Live usa quello della Formazione)
 window.goPage = function(name, btn) {
@@ -1742,8 +1756,19 @@ window._saveNode = (path, payload) => set(ref(db, path), payload);
 
 // Service worker (registrazione e aggiornamenti): js/pwaBoot.js, caricato nell'<head>
 
-/* ─── Installazione PWA (Android/desktop: prompt nativo dal menu laterale) ─ */
+/* ─── Installazione PWA ──────────────────────────────────────────────────
+   Android/desktop: prompt nativo (beforeinstallprompt) dal menu laterale.
+   iPhone/iPad: nessun browser offre il prompt (né Safari né Chrome), quindi la voce del menu è sempre visibile
+   finché l'app non è installata e apre le istruzioni giuste per il browser (Safari, Chrome, altri). */
 let installPrompt = null;
+const ua = navigator.userAgent || '';
+const isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const isStandalone = window.navigator.standalone === true || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+const iosVersion = (() => { const m = ua.match(/OS (\d+)_(\d+)/); return m ? Number(m[1]) + Number(m[2]) / 100 : 0; })();
+if (isIOS && !isStandalone) {
+  const item = document.getElementById('menuInstallItem');
+  if (item) item.style.display = 'flex';
+}
 window.addEventListener('beforeinstallprompt', e => {
   e.preventDefault();
   installPrompt = e;
@@ -1756,9 +1781,57 @@ window.addEventListener('appinstalled', () => {
   if (item) item.style.display = 'none';
   window.showToast('App installata!', 'ok');
 });
+
+/** Istruzioni per installare l'app su iPhone/iPad (Aggiungi alla schermata Home). */
+function showIOSInstallHelp() {
+  const chrome = /CriOS/.test(ua), firefox = /FxiOS/.test(ua), edge = /EdgiOS/.test(ua);
+  const other = !chrome && (firefox || edge || !/Safari/.test(ua));
+  const share = '<i class="ri-share-box-line" style="font-size:1.1rem;vertical-align:-2px;color:var(--accent)"></i>';
+  let steps;
+  if (chrome && iosVersion >= 16.4) {
+    steps = [`Tocca ${share} <b>Condividi</b> nella barra dell'indirizzo, in alto a destra.`,
+      'Scorri e tocca <b>Aggiungi alla schermata Home</b> (se non c\'è: <b>Altro</b> / <b>Modifica azioni</b>).',
+      'Tocca <b>Aggiungi</b>: l\'icona di Fantacapp compare sulla Home. Aprila da lì.'];
+  } else if (chrome || other) {
+    steps = ['Su questa versione di iPhone l\'app si installa solo da <b>Safari</b>.',
+      'Copia l\'indirizzo di questa pagina e aprilo in <b>Safari</b>.',
+      `In Safari tocca ${share} <b>Condividi</b> e poi <b>Aggiungi alla schermata Home</b>.`];
+  } else {
+    steps = [`Tocca ${share} <b>Condividi</b> nella barra in basso (o in alto su iPad).`,
+      'Scorri e tocca <b>Aggiungi alla schermata Home</b>.',
+      'Tocca <b>Aggiungi</b>: l\'icona di Fantacapp compare sulla Home. Aprila da lì.'];
+  }
+  const el = document.createElement('div');
+  el.id = 'ios-install-help';
+  el.style.cssText = 'position:fixed;inset:0;z-index:2000;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center;';
+  el.innerHTML = `
+    <div style="background:var(--card);border:1px solid var(--border);border-radius:18px 18px 0 0;width:100%;max-width:520px;padding:1.2rem 1.2rem calc(1.2rem + env(safe-area-inset-bottom,0px));color:var(--text);">
+      <div style="display:flex;align-items:center;gap:.7rem;margin-bottom:.9rem">
+        <img src="icons/icon-192.png" alt="" style="width:44px;height:44px;border-radius:10px">
+        <div><div style="font-weight:700;font-size:1rem">Installa Fantacapp</div>
+        <div style="font-size:.75rem;color:var(--text2)">Si apre a tutto schermo, più veloce, si aggiorna da sola e funziona anche senza rete.</div></div>
+      </div>
+      <ol style="margin:0 0 1rem 1.1rem;padding:0;font-size:.88rem;line-height:1.5;display:flex;flex-direction:column;gap:.45rem">${steps.map(t => `<li>${t}</li>`).join('')}</ol>
+      ${(chrome || other) && iosVersion < 16.4 ? `<button type="button" class="btn btn-outline" data-copy style="width:100%;margin-bottom:.5rem">Copia indirizzo</button>` : ''}
+      <button type="button" class="btn btn-green" data-close style="width:100%">Ho capito</button>
+    </div>`;
+  const close = () => { BackNav.pop('ios-install'); el.remove(); };
+  el.addEventListener('click', e => {
+    if (e.target === el || e.target.closest('[data-close]')) close();
+    if (e.target.closest('[data-copy]')) {
+      navigator.clipboard?.writeText(location.origin + location.pathname).then(() => window.showToast('Indirizzo copiato', 'ok')).catch(() => {});
+    }
+  });
+  document.body.appendChild(el);
+  BackNav.push('ios-install', () => el.remove());
+}
+
 window.installApp = async function() {
   window.closeSideMenu();
-  if (!installPrompt) return;
+  if (!installPrompt) {
+    if (isIOS && !isStandalone) showIOSInstallHelp();
+    return;
+  }
   installPrompt.prompt();
   try { await installPrompt.userChoice; } catch (e) {}
   installPrompt = null;

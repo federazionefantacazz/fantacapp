@@ -33,6 +33,9 @@ window.addEventListener('popstate', () => {
 });
 
 export const BackNav = {
+  /** Livelli aperti (finestre, pannelli, editor...), es. ['tab', 'menu']: usato per capire se l'utente sta facendo qualcosa. */
+  layers() { return stack.map(l => l.id); },
+
   push(id, close) {
     const i = stack.findIndex(l => l.id === id);
     if (i >= 0) stack.splice(i, 1);

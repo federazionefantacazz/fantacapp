@@ -9,6 +9,11 @@
  *    Se è pronta all'apertura dell'app (prima che l'utente tocchi qualcosa) si passa subito
  *    alla nuova versione con un ricaricamento; se arriva mentre si usa l'app compare il
  *    banner "Aggiorna" (#update-banner), e con "Dopo" si aggiorna alla prossima apertura.
+ *  - iPhone (app installata): iOS quasi mai chiude davvero l'app, la riprende da dove era. Quindi al ritorno in primo
+ *    piano (dopo almeno RESUME_APPLY_MS in secondo piano) una versione già scaricata si applica da sola, se in quel
+ *    momento non si sta modificando nulla (window.canAutoUpdate, definita in index.html); altrimenti torna il banner.
+ *    Il controllo di nuove versioni si fa anche ogni CHECK_EVERY_MS con l'app aperta e col "tira giù per aggiornare"
+ *    (window.pwaCheckUpdate).
  */
 (function () {
   if (!('serviceWorker' in navigator)) return;
@@ -20,6 +25,9 @@
   var touched = false;   // l'utente ha già toccato l'app: niente ricaricamenti a sorpresa
   var APPLIED_KEY = 'fantacapp-sw-applied';
   var SKIP_AFTER_MS = 20000;
+  var RESUME_APPLY_MS = 60000;        // in secondo piano da almeno 1 minuto: al ritorno si può ricaricare
+  var CHECK_EVERY_MS = 30 * 60000;    // controllo periodico con l'app aperta
+  var hiddenAt = 0;
 
   ['pointerdown', 'keydown'].forEach(function (t) {
     window.addEventListener(t, function () { touched = true; }, { once: true, capture: true });
@@ -83,6 +91,27 @@
   // pulsante "Aggiorna" del banner
   window.applyAppUpdate = function () { applyUpdate(reg && reg.waiting); };
 
+  // nessuna modifica in corso (editor, formazione, finestre aperte): decide index.html
+  function canAuto() {
+    try { return typeof window.canAutoUpdate === 'function' ? !!window.canAutoUpdate() : false; } catch (e) { return false; }
+  }
+
+  /**
+   * Controlla subito se c'è una nuova versione (usata da "tira giù per aggiornare").
+   * Ritorna una promessa: true se una nuova versione pronta viene applicata (la pagina si ricarica), altrimenti false
+   * (se c'è ma non si può ricaricare ora compare il banner).
+   */
+  window.pwaCheckUpdate = function () {
+    if (!reg) return Promise.resolve(false);
+    return reg.update().catch(function () {}).then(function () {
+      if (reg.waiting && sw.controller) {
+        if (canAuto()) { applyUpdate(reg.waiting); return true; }
+        showBanner();
+      }
+      return false;
+    });
+  };
+
   // nuova versione scaricata per intero e in attesa
   function onWaiting(worker) {
     if (!sw.controller) return; // primo avvio: si attiva da sola
@@ -124,10 +153,22 @@
     if (r.installing) track(r.installing);
     r.addEventListener('updatefound', function () { track(r.installing); });
     if (gateOn) sw.ready.then(hideGate);
-    // controlla gli aggiornamenti quando l'app torna in primo piano
+    // controlla gli aggiornamenti quando l'app torna in primo piano. Su iPhone l'app installata viene ripresa, non
+    // riaperta: una versione già pronta (anche rifiutata con "Dopo") si applica qui, se non si sta modificando nulla.
     document.addEventListener('visibilitychange', function () {
-      if (document.visibilityState === 'visible' && navigator.onLine) r.update().catch(function () {});
+      if (document.visibilityState === 'hidden') { hiddenAt = Date.now(); return; }
+      var away = hiddenAt ? Date.now() - hiddenAt : 0;
+      hiddenAt = 0;
+      var check = navigator.onLine ? r.update().catch(function () {}) : Promise.resolve();
+      check.then(function () {
+        if (!r.waiting || !sw.controller) return;
+        if (away >= RESUME_APPLY_MS && canAuto()) applyUpdate(r.waiting);
+        else showBanner();
+      });
     });
+    setInterval(function () {
+      if (document.visibilityState === 'visible' && navigator.onLine) r.update().catch(function () {});
+    }, CHECK_EVERY_MS);
   }).catch(function (err) {
     console.error('Errore SW', err);
     hideGate();

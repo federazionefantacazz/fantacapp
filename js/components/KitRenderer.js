@@ -944,10 +944,18 @@ export async function paintKitTexture(rawKit, opts = {}) {
   const out = canvasOf(S, S);
   const ctx = out.getContext('2d');
 
-  /** Disegna dentro un pezzo, ritagliato sulla sagoma del modello. */
+  /** Disegna dentro un pezzo, ritagliato sulla sagoma del modello.
+   *  Una sola tela di lavoro per tutta la maglia (svuotata a ogni pezzo): prima ne nasceva una S×S per pezzo (16 MB
+   *  l'una a 2048) e su iPhone, che libera la memoria delle tele tardi, si superava il limite e la maglia restava vuota. */
+  const scratch = canvasOf(S, S), x = scratch.getContext('2d');
   const inPart = (part, paint) => {
     const r = R(part);
-    const c = canvasOf(S, S), x = c.getContext('2d');
+    const c = scratch;
+    x.save();
+    x.setTransform(1, 0, 0, 1, 0, 0);
+    x.globalCompositeOperation = 'source-over';
+    x.globalAlpha = 1;
+    x.clearRect(0, 0, S, S);
     paint(x, r);
     if (mask) {
       x.globalCompositeOperation = 'destination-in';
@@ -958,6 +966,7 @@ export async function paintKitTexture(rawKit, opts = {}) {
       x.globalCompositeOperation = 'destination-in';
       x.fillRect(r.x - 2, r.y - 2, r.w + 4, r.h + 4);
     }
+    x.restore();
     ctx.drawImage(c, 0, 0);
   };
   const fill = (color) => (x, r) => { x.fillStyle = safeColor(color); x.fillRect(r.x - 2, r.y - 2, r.w + 4, r.h + 4); };
@@ -1316,6 +1325,7 @@ export async function paintKitTexture(rawKit, opts = {}) {
 
   // 6. cuciture e dettagli di stampa della base (moltiplica)
   if (seams) { ctx.globalCompositeOperation = 'multiply'; ctx.drawImage(seams, 0, 0, S, S); ctx.globalCompositeOperation = 'source-over'; }
+  scratch.width = scratch.height = 0; // tela di lavoro liberata subito (iPhone)
   return out;
 }
 
