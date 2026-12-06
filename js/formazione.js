@@ -317,8 +317,8 @@ export const FormazionePage = {
           <div style="display:flex; gap:.6rem; align-items:flex-start;">
             <i class="ri-lock-line" style="font-size:1.3rem; color:var(--accent3, #ff4757);"></i>
             <div>
-              <div style="font-weight:600; font-size:.9rem;">Formazione non modificabile — ${compName}</div>
-              <div style="font-size:.8rem; color:var(--text2);font-family:var(--font-sub,inherit); margin-top:2px;">${status.reason}</div>
+              <div style="font-weight:600; font-size:.9rem;">Formazione non modificabile — ${esc(compName)}</div>
+              <div style="font-size:.8rem; color:var(--text2);font-family:var(--font-sub,inherit); margin-top:2px;">${esc(status.reason || '')}</div>
             </div>
           </div>
         </div>`;
@@ -340,8 +340,8 @@ export const FormazionePage = {
         const st = this.getStatus(c, STATE);
         (st.canPlay ? ok : no).push({ name: c.name || c.id, reason: st.reason, gw: st.gwKey });
       });
-      const okTxt = ok.length ? `Verrà salvata in: ${ok.map(o => `<strong>${o.name}</strong> (${GwService.label(o.gw)})`).join(', ')}.` : '';
-      const noTxt = no.length ? `<br>Esclusa: ${no.map(o => `<strong>${o.name}</strong> — ${o.reason}`).join('<br>')}` : '';
+      const okTxt = ok.length ? `Verrà salvata in: ${ok.map(o => `<strong>${esc(o.name)}</strong> (${esc(GwService.label(o.gw))})`).join(', ')}.` : '';
+      const noTxt = no.length ? `<br>Esclusa: ${no.map(o => `<strong>${esc(o.name)}</strong> — ${esc(o.reason || '')}`).join('<br>')}` : '';
       info.innerHTML = `${okTxt}${noTxt}`;
     }
     return status.canPlay;

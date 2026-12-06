@@ -321,15 +321,15 @@ export const PlayersSection = {
     tbody.innerHTML = filtered.slice(0, 50).map(p => {
       const imgUrl = p.photoPersonal || p.photoStandard || '';
       const imgHTML = imgUrl 
-        ? `<img src="${imgUrl}" alt="${p.name}" style="width:32px; height:32px; object-fit:contain; border-radius:4px;">`
+        ? `<img src="${imgUrl}" alt="${esc(p.name)}" style="width:32px; height:32px; object-fit:contain; border-radius:4px;">`
         : `<div style="width:32px; height:32px; background:var(--bg3); display:flex; align-items:center; justify-content:center; border-radius:4px; font-size:0.7rem; color:var(--text3);font-family:var(--font-text3,inherit);"><i class="ri-user-3-line"></i></div>`;
 
       return `
       <tr>
         <td>${imgHTML}</td>
-        <td><strong>${p.name}</strong></td>
+        <td><strong>${esc(p.name)}</strong></td>
         <td><span class="badge ${p.role === 'P' ? 'badge-gray' : p.role === 'D' ? 'badge-blue' : p.role === 'C' ? 'badge-green' : 'badge-red'}">${p.role}</span></td>
-        <td>${p.club || 'Svincolato'}</td>
+        <td>${esc(p.club || 'Svincolato')}</td>
         <td><strong>${p.value || '—'}</strong></td>
         <td>
           <button class="btn btn-outline" style="padding: 0.3rem 0.6rem; font-size: 0.75rem; width: auto;" title="Ricarica campioncino standard" onclick="window.retryStandardPhoto('${p.id}', this)">Foto</button>

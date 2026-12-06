@@ -31,8 +31,10 @@ export const createMatchCardResult = (match, teamsList = [], opts = {}) => {
   const nameStyle = 'font-weight:700; color:var(--text);';
 
   const isFinished = match.finished === true;
-  const scoreHome = (isFinished || match.goalHome != null) ? match.goalHome : '-';
-  const scoreAway = (isFinished || match.goalAway != null) ? match.goalAway : '-';
+  // gol: goalHome/goalAway (calcolo del Patron); homeScore/awayScore (calendario) come ripiego; mai "undefined"
+  const gHome = match.goalHome ?? match.homeScore, gAway = match.goalAway ?? match.awayScore;
+  const scoreHome = gHome != null ? gHome : '-';
+  const scoreAway = gAway != null ? gAway : '-';
   
   const hasPoints = isFinished && (match.punteggioFinaleHome != null || match.punteggioFinaleAway != null);
   const pointsText = opts.points || (hasPoints ? `${match.punteggioFinaleHome ?? 0} - ${match.punteggioFinaleAway ?? 0} pt` : '');
